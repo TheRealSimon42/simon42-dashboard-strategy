@@ -16,7 +16,10 @@ const ENTRY_FILE = /\/simon42-dashboard-strategy\.js$/;
 
 function findOwnScriptUrl(): string | undefined {
   const current = document.currentScript as HTMLScriptElement | null;
-  const candidates = [current?.src, ...Array.from(document.querySelectorAll<HTMLScriptElement>('script[src]'), (s) => s.src)];
+  const candidates = [
+    current?.src,
+    ...Array.from(document.querySelectorAll<HTMLScriptElement>('script[src]'), (s) => s.src),
+  ];
   for (const src of candidates) {
     if (!src) continue;
     try {
@@ -31,6 +34,8 @@ function findOwnScriptUrl(): string | undefined {
 
 const ownPath = findOwnScriptUrl();
 if (ownPath) {
+  // read by webpack's runtime, not by our code
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   __webpack_public_path__ = ownPath.replace(/[^/]+$/, '');
 }
 
