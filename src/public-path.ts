@@ -15,9 +15,8 @@ declare let __webpack_public_path__: string;
 const ENTRY_FILE = /\/simon42-dashboard-strategy\.js$/;
 
 function findOwnScriptUrl(): string | undefined {
-  const current = document.currentScript as HTMLScriptElement | null;
   const candidates = [
-    current?.src,
+    (document.currentScript as HTMLScriptElement | null)?.src,
     ...Array.from(document.querySelectorAll<HTMLScriptElement>('script[src]'), (s) => s.src),
   ];
   for (const src of candidates) {
