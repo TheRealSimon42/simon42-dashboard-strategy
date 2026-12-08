@@ -343,7 +343,7 @@ class Simon42CoversGroupCard extends LitElement {
 
   private _stripCoverType(entityId: string): string {
     const hass = this.hass;
-    if (!hass?.states[entityId]) return entityId;
+    if (!hass || !Reflect.has(hass.states, entityId)) return entityId;
 
     const displayName = getEntityDisplayName(entityId, hass);
     let name = displayName;
