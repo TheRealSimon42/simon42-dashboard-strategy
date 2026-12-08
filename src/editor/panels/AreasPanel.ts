@@ -1556,7 +1556,8 @@ function getAreaBadgeCandidates(areaId: string, hass: HomeAssistant, config: Sim
     if (domain === 'binary_sensor' && isWindowContactDeviceClass(dc) && config.show_window_contacts_in_rooms === false)
       continue;
     if (domain === 'binary_sensor' && dc === 'door' && config.show_door_contacts_in_rooms === false) continue;
-    if (domain === 'binary_sensor' && dc === 'garage_door' && config.show_garage_door_contacts_in_rooms !== true) continue;
+    if (domain === 'binary_sensor' && dc === 'garage_door' && config.show_garage_door_contacts_in_rooms !== true)
+      continue;
     // Relay inputs (`opening` + switch on the same device) never render as
     // badges at runtime — don't offer them as auto-detected candidates.
     if (domain === 'binary_sensor' && isRelayOpeningSensor(dc, entity.device_id, entityIdsForDevice)) continue;
