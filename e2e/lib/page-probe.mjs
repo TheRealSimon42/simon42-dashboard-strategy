@@ -70,3 +70,35 @@ export function inspectLovelace() {
   walk(document);
   return report;
 }
+
+// Runs INSIDE the browser page. The config of every card the current view renders (hui-card.config), in DOM order.
+export function collectCardConfigs() {
+  const configs = [];
+  function walk(root) {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.localName === 'hui-card' && element.config) configs.push(JSON.parse(JSON.stringify(element.config)));
+      if (element.shadowRoot) walk(element.shadowRoot);
+    }
+  }
+  walk(document);
+  return configs;
+}
+
+// Runs INSIDE the browser page. The dashboard toolbar's "Edit dashboard" button, found by its icon (mdiPencil):
+// the button has no id or data attribute, and its label is translated.
+export function findEditDashboardButton(iconPath) {
+  function find(root) {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.localName === 'hui-root') {
+        const buttons = element.shadowRoot ? element.shadowRoot.querySelectorAll('ha-icon-button') : [];
+        return [...buttons].find((button) => button.path === iconPath) || null;
+      }
+      if (element.shadowRoot) {
+        const found = find(element.shadowRoot);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  return find(document);
+}

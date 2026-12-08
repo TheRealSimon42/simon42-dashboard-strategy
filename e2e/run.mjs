@@ -10,7 +10,8 @@ import {
 } from './lib/docker.mjs';
 import { HaSocket, onboard, waitFor, waitForOnboarding } from './lib/ha-api.mjs';
 import { seedHomeAssistant } from './lib/fixtures.mjs';
-import { checkAllViews } from './lib/browser-check.mjs';
+import { checkAllViews, closeBrowser, openBrowser, sessionProblems } from './lib/browser-check.mjs';
+import { checkEditor } from './lib/editor-check.mjs';
 
 const settings = loadSettings(process.env);
 const startedAt = Date.now();
@@ -77,6 +78,31 @@ async function waitForStrategyFiles() {
   }
 }
 
+/** Views first (they need the seeded config unchanged), then the editor scenarios, which change it. */
+async function runBrowser(ws, tokens) {
+  log('opening views in the browser');
+  const session = await openBrowser(settings, tokens);
+  try {
+    const views = await checkAllViews(session, settings);
+    let editor = [];
+    if (!views.fatal) {
+      log('editor scenarios');
+      editor = await checkEditor(session, settings, ws);
+    }
+    const fatal = views.fatal ?? sessionProblems(session).at(0) ?? null;
+    return {
+      ...views,
+      fatal,
+      editor,
+      strategyVersion: session.strategyVersion,
+      strategyIssues: session.strategyIssues,
+      otherConsoleErrors: [...session.otherConsoleErrors],
+    };
+  } finally {
+    await closeBrowser(session);
+  }
+}
+
 async function main() {
   log(
     `layout=${settings.layout} resource=${settings.resourceUrl} container=${settings.container} port=${settings.port}`
@@ -90,6 +116,7 @@ async function main() {
   const tokens = await onboard(settings.origin);
   const ws = new HaSocket(settings.origin, tokens.access_token);
   await ws.connect();
+  let report;
   try {
     await waitForMarketplace(ws);
     if (settings.layout === 'marketplace') await installThroughMarketplace();
@@ -98,12 +125,10 @@ async function main() {
     log(
       `seeded ${seeded.areaCount} areas, ${seeded.entityCount} assigned entities, dashboard "${settings.dashboardPath}"`
     );
+    report = await runBrowser(ws, tokens);
   } finally {
     ws.close();
   }
-
-  log('opening views in the browser');
-  const report = await checkAllViews(settings, tokens);
 
   console.log('');
   console.log(`Strategy version in browser: ${report.strategyVersion ?? 'not detected'}`);
@@ -115,6 +140,13 @@ async function main() {
       `  ${flag} ${view.path.padEnd(16)} ${String(view.title).padEnd(18)} ${kind.padEnd(8)} sections=${view.sections} cards=${view.cards}`
     );
     for (const problem of view.problems) console.log(`         - ${problem}`);
+  }
+  if (report.editor.length > 0) {
+    console.log('Editor scenarios:');
+    for (const scenario of report.editor) {
+      console.log(`  ${scenario.problems.length === 0 ? 'ok  ' : 'FAIL'} ${scenario.name}`);
+      for (const problem of scenario.problems) console.log(`         - ${problem}`);
+    }
   }
   if (report.strategyIssues.length > 0) {
     // Messages that only differ in the URL (one per chunk, per view) are folded into one line with a count.
@@ -140,14 +172,18 @@ async function main() {
 
   const failedViews = report.results.filter((view) => view.problems.length > 0);
   if (report.fatal) console.log(`\nFATAL: ${report.fatal}`);
-  const failed = Boolean(report.fatal) || failedViews.length > 0 || report.strategyIssues.length > 0;
+  const failedEditor = report.editor.filter((scenario) => scenario.problems.length > 0);
+  const failed =
+    Boolean(report.fatal) || failedViews.length > 0 || failedEditor.length > 0 || report.strategyIssues.length > 0;
   if (failed) {
     console.log(
-      `\nE2E FAILED (layout=${settings.layout}): ${failedViews.length} view(s) with problems, ${report.strategyIssues.length} strategy issue(s).`
+      `\nE2E FAILED (layout=${settings.layout}, browser=${settings.browser}): ${failedViews.length} view(s) and ${failedEditor.length} editor scenario(s) with problems, ${report.strategyIssues.length} strategy issue(s).`
     );
     return 1;
   }
-  console.log(`\nE2E PASSED (layout=${settings.layout}): ${report.results.length} views clean.`);
+  console.log(
+    `\nE2E PASSED (layout=${settings.layout}, browser=${settings.browser}): ${report.results.length} views and ${report.editor.length} editor scenarios clean.`
+  );
   return 0;
 }
 
