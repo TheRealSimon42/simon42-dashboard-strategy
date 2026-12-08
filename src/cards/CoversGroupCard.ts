@@ -12,6 +12,7 @@ import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { isCoverRelevantForGroup } from '../utils/cover-state-utils';
+import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
 
 interface LovelaceCardElement extends HTMLElement {
   hass?: HomeAssistant;
@@ -154,6 +155,7 @@ class Simon42CoversGroupCard extends LitElement {
     if (!this._cachedFilteredIds) {
       if (!Registry.initialized) return;
       this._cachedFilteredIds = new Set(this._getFilteredCoverEntities(this.hass));
+      this._primeDisplayNames(this._cachedFilteredIds);
     }
 
     // Always propagate hass to child cards
@@ -324,18 +326,34 @@ class Simon42CoversGroupCard extends LitElement {
     return floorKey !== null ? `${prefix}-${floorKey}__${areaKey}` : `${prefix}-${areaKey}`;
   }
 
-  private _stripCoverType(entityId: string): string {
-    const state = this.hass?.states[entityId];
-    if (!state) return entityId;
+  /** User-given names (#540) arrive asynchronously — the covers view has no
+   *  generate() that could load them first, so rename the tiles afterwards. */
+  private _primeDisplayNames(entityIds: Iterable<string>): void {
+    if (!this.hass) return;
+    void primeUserEntityNames(this.hass, entityIds).then((changed) => {
+      if (changed) this._refreshTileNames();
+    });
+  }
 
-    let name = state.attributes.friendly_name || entityId;
+  private _refreshTileNames(): void {
+    for (const [entityId, card] of this._tileCards) {
+      card.setConfig(this._buildTileConfig(entityId));
+    }
+  }
+
+  private _stripCoverType(entityId: string): string {
+    const hass = this.hass;
+    if (!hass?.states[entityId]) return entityId;
+
+    const displayName = getEntityDisplayName(entityId, hass);
+    let name = displayName;
 
     for (const regex of COVER_TERM_REGEXPS) {
       regex.lastIndex = 0;
       name = name.replace(regex, '');
     }
 
-    return name.trim() || state.attributes.friendly_name || entityId;
+    return name.trim() || displayName;
   }
 
   private _buildHeadingConfig(
@@ -433,7 +451,13 @@ class Simon42CoversGroupCard extends LitElement {
 
     card = document.createElement('hui-tile-card');
     card.hass = this.hass;
-    card.setConfig({
+    card.setConfig(this._buildTileConfig(entityId));
+    this._tileCards.set(entityId, card);
+    return card;
+  }
+
+  private _buildTileConfig(entityId: string): Record<string, unknown> {
+    return {
       type: 'tile',
       entity: entityId,
       name: this._stripCoverType(entityId),
@@ -441,9 +465,7 @@ class Simon42CoversGroupCard extends LitElement {
       vertical: false,
       features_position: 'inline',
       state_content: ['current_position', 'last_changed'],
-    });
-    this._tileCards.set(entityId, card);
-    return card;
+    };
   }
 
   private _calculateRenderKey(covers: string[]): string {

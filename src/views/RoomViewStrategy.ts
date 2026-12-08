@@ -12,6 +12,7 @@ import type {
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
 import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '../types/strategy';
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
+import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
 import { Registry } from '../Registry';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
@@ -281,6 +282,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     // Main categorization loop — use pre-filtered visible entities from Registry
     // (no hidden, no_dboard, config/diagnostic, config-hidden)
     const visibleEntities = Registry.getVisibleEntitiesForArea(area.area_id);
+
+    // User-given entity names (#540): one registry lookup before the tiles get their names
+    await primeUserEntityNames(hass, [
+      ...visibleEntities.map((entity) => entity.entity_id),
+      ...getAreasRoomPins(dashboardConfig, area),
+    ]);
 
     // UPS/USV block (opt-in): detected devices are rendered as their own
     // per-device section; their entities leave the normal categorization.

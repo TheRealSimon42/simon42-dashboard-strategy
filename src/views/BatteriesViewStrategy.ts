@@ -11,6 +11,7 @@ import { getBatteryEntities } from '../utils/entity-filter';
 import { densePlacement } from '../utils/view-builder';
 import { resolveAreaId, getAreaNameForEntity } from '../utils/area-utils';
 import { getVisibleAreasFromHass } from '../utils/name-utils';
+import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
 
 /** Build a single battery tile. When prefixArea is true, the area name is
  *  prepended to the tile name (show_area_in_battery_view). Suppressed when
@@ -31,11 +32,7 @@ function buildBatteryTile(
   if (prefixArea) {
     const areaName = getAreaNameForEntity(entityId, hass);
     if (areaName) {
-      const st = Reflect.get(hass.states as Record<string, unknown>, entityId) as
-        | { attributes?: { friendly_name?: string } }
-        | undefined;
-      const friendly = st?.attributes?.friendly_name;
-      tile.name = friendly ? `${areaName} • ${friendly}` : areaName;
+      tile.name = `${areaName} • ${getEntityDisplayName(entityId, hass)}`;
     }
   }
   return tile;
@@ -113,6 +110,8 @@ export class Simon42ViewBatteriesStrategy extends HTMLElement {
     const lowThreshold = strategyConfig.battery_low_threshold ?? 50;
     const showArea = strategyConfig.show_area_in_battery_view === true;
     const groupByAreas = strategyConfig.group_batteries_by_areas === true;
+    // Only the area-prefixed tile names come from the strategy (#540)
+    if (showArea && !groupByAreas) await primeUserEntityNames(hass, batteryEntities);
     // Visible areas in the user's order/visibility (respects areas_display +
     // use_default_area_sort), same source the security view uses
     const visibleAreas = groupByAreas

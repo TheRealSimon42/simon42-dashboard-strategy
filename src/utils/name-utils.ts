@@ -6,6 +6,7 @@
 // ====================================================================
 
 import { Registry } from '../Registry';
+import { getEntityDisplayName } from './entity-names';
 import type { HomeAssistant } from '../types/homeassistant';
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
 import { DEFAULT_STACKS_ORDER, type AreasDisplay, type StackKey } from '../types/strategy';
@@ -52,7 +53,8 @@ function getFriendlyName(entityId: string, hass: HomeAssistant): string | null {
 // -- Exported functions -----------------------------------------------
 
 /**
- * Strips the area name from an entity's friendly name.
+ * Strips the area name from an entity's display name (user-given name or
+ * friendly_name, see getEntityDisplayName).
  * Uses cached, regex-escaped patterns per area name to avoid recompilation
  * and prevent bugs with special characters in area names.
  */
@@ -60,8 +62,7 @@ export function stripAreaName(entityId: string, area: AreaRegistryEntry, hass: H
   const state = hass.states[entityId];
   if (!state) return entityId;
 
-  const name = getFriendlyName(entityId, hass);
-  if (!name) return entityId;
+  const name = getEntityDisplayName(entityId, hass);
 
   const areaName = area.name;
   if (!areaName) return name;
