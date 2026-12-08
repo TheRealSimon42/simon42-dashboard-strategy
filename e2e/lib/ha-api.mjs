@@ -19,7 +19,8 @@ export async function waitFor(description, probe, { timeoutMs = 180000, interval
 async function postJson(url, body, token) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+  // False positive: url always points at the test's own container on localhost
+  const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) }); // nosemgrep
   if (!response.ok) throw new Error(`POST ${url} -> HTTP ${response.status}: ${await response.text()}`);
   return response.json();
 }
