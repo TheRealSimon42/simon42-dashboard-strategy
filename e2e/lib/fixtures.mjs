@@ -138,3 +138,24 @@ export async function seedHomeAssistant(ws, settings, tokens) {
   });
   return { areaCount: AREAS.length, entityCount: wanted.length };
 }
+
+/**
+ * An area that only appears after the editor already saved an area order (issue #531). It is created while the test
+ * runs, through the API, like a user adding a room in Home Assistant.
+ */
+export const LATE_AREA = { name: 'Pantry', floor: 'Ground floor', entities: ['light.ceiling_lights'] };
+
+/** Creates LATE_AREA with its entities and returns its area_id. */
+export async function addLateArea(ws) {
+  const floors = await ws.call('config/floor_registry/list');
+  const floor = floors.find((item) => item.name === LATE_AREA.floor);
+  if (!floor) throw new Error(`Floor "${LATE_AREA.floor}" not found`);
+  const registry = await ws.call('config/entity_registry/list');
+  const created = await ws.call('config/area_registry/create', { name: LATE_AREA.name, floor_id: floor.floor_id });
+  for (const entityId of LATE_AREA.entities) {
+    const entry = registry.find((item) => item.entity_id === entityId);
+    if (!entry) throw new Error(`${entityId} is not registered (check ha-config/configuration.yaml)`);
+    await assignToArea(ws, entityId, created.area_id, entry.device_id);
+  }
+  return created.area_id;
+}
