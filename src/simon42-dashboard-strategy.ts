@@ -6,6 +6,7 @@
 // This ensures customElements.define() runs before HA's 5s timeout.
 // ====================================================================
 
+import './public-path'; // must stay first: sets the chunk path before any import()
 import type { HomeAssistant } from './types/homeassistant';
 import type { Simon42StrategyConfig } from './types/strategy';
 import type { LovelaceConfig, LovelaceViewConfig } from './types/lovelace';
