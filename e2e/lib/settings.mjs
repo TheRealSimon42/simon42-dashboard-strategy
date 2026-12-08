@@ -21,11 +21,12 @@ export function loadSettings(env) {
     container: env.S42_E2E_CONTAINER || 's42-e2e',
     image: env.S42_E2E_IMAGE || 'ghcr.io/home-assistant/home-assistant:stable',
     keepContainer: env.E2E_KEEP === '1',
+    browser: env.E2E_BROWSER || 'chromium',
     headed: env.E2E_HEADED === '1',
     dashboardPath: 's42-e2e',
     resourceUrl: `${urlBase}/${entryFile}`,
     // Host side paths (all below the repository, which Colima/Docker Desktop can mount).
-    distDir: path.join(root, 'dist'),
+    distDir: path.resolve(env.S42_E2E_DIST || path.join(root, 'dist')),
     haConfigDir: path.join(root, 'e2e', 'ha-config'),
     screenshotDir: path.join(root, 'e2e', 'screenshots', layout),
   };

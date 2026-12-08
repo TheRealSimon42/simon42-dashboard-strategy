@@ -1,7 +1,13 @@
 // End-to-end test: real Home Assistant in Docker + real browser, using the already built dist/.
 // Usage: npm run build && npm run test:e2e   (layout: E2E_LAYOUT=hacs (default) | marketplace)
 import { loadSettings } from './lib/settings.mjs';
-import { assertDockerReady, containerLogs, removeContainer, startHomeAssistant } from './lib/docker.mjs';
+import {
+  assertDockerReady,
+  containerLogs,
+  installLikeMarketplace,
+  removeContainer,
+  startHomeAssistant,
+} from './lib/docker.mjs';
 import { HaSocket, onboard, waitFor, waitForOnboarding } from './lib/ha-api.mjs';
 import { seedHomeAssistant } from './lib/fixtures.mjs';
 import { checkAllViews } from './lib/browser-check.mjs';
@@ -33,17 +39,33 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function main() {
-  log(
-    `layout=${settings.layout} resource=${settings.resourceUrl} container=${settings.container} port=${settings.port}`
-  );
-  assertDockerReady(settings.image);
-  startHomeAssistant(settings);
-  log('container started, waiting for Home Assistant');
-  await waitForOnboarding(settings.origin);
+/**
+ * While it is set up, the Marketplace (HA 2026.11+) rewrites /hacsfiles resources to /local/community and decides
+ * whether it keeps serving /hacsfiles. Anything the test prepares earlier depends on who is faster.
+ */
+async function waitForMarketplace(ws) {
+  try {
+    await ws.call('manifest/get', { integration: 'marketplace' });
+  } catch (error) {
+    if (settings.layout === 'marketplace') throw new Error(`This image has no Marketplace: ${error.message}`);
+    return;
+  }
+  await waitFor('the Marketplace integration to be loaded', async () => {
+    const entries = await ws.call('config_entries/get', { domain: 'marketplace' });
+    return entries.some((entry) => entry.state === 'loaded');
+  });
+}
 
-  // The mounted dist/ must be reachable under the layout's URL, otherwise the test would only test an empty folder.
-  // (The helper component and the /local route come up slightly after the onboarding API.)
+/** First install through the Marketplace: no /hacsfiles route, or the test would pass by accident. */
+async function installThroughMarketplace() {
+  installLikeMarketplace(settings);
+  const legacyUrl = `${settings.origin}/hacsfiles/simon42-dashboard-strategy/simon42-dashboard-strategy.js`;
+  const legacy = await fetch(legacyUrl);
+  if (legacy.status !== 404) throw new Error(`Expected no /hacsfiles route in this layout, got HTTP ${legacy.status}`);
+}
+
+/** The built files must be reachable under the layout's URL, otherwise the test would only test an empty folder. */
+async function waitForStrategyFiles() {
   try {
     await waitFor(
       `dist/ to be served at ${settings.resourceUrl}`,
@@ -53,12 +75,25 @@ async function main() {
   } catch (error) {
     throw new Error(`${error.message}. Did you run "npm run build"?`);
   }
+}
+
+async function main() {
+  log(
+    `layout=${settings.layout} resource=${settings.resourceUrl} container=${settings.container} port=${settings.port}`
+  );
+  assertDockerReady(settings.image);
+  startHomeAssistant(settings);
+  log('container started, waiting for Home Assistant');
+  await waitForOnboarding(settings.origin);
 
   log('onboarding via API');
   const tokens = await onboard(settings.origin);
   const ws = new HaSocket(settings.origin, tokens.access_token);
   await ws.connect();
   try {
+    await waitForMarketplace(ws);
+    if (settings.layout === 'marketplace') await installThroughMarketplace();
+    await waitForStrategyFiles();
     const seeded = await seedHomeAssistant(ws, settings, tokens);
     log(
       `seeded ${seeded.areaCount} areas, ${seeded.entityCount} assigned entities, dashboard "${settings.dashboardPath}"`

@@ -187,9 +187,9 @@ npm run watch       # Dev + auto-rebuild on file changes
 
 **Layouts** (users hit both; select with `E2E_LAYOUT`):
 - `hacs` (default): files served at `/hacsfiles/simon42-dashboard-strategy/` — plain HA has no such route, so the helper component `e2e/ha-config/custom_components/s42_e2e` registers it like HACS does.
-- `marketplace`: files at `<config>/www/community/simon42-dashboard-strategy/`, served as `/local/community/...` (HA Marketplace). Fails while the webpack `publicPath` is hard-coded to `/hacsfiles/...` (ChunkLoadError, #550/#552).
+- `marketplace`: first install through the HA Marketplace, files in `<config>/www/community/simon42-dashboard-strategy/`, served as `/local/community/...`. HA keeps serving the old `/hacsfiles` path only if `www/community` already existed when the Marketplace integration was set up. So the test copies the files afterwards and checks that `/hacsfiles` answers 404, otherwise a hard-coded chunk path (#550/#552) would pass by accident.
 
-**Env vars:** `E2E_LAYOUT`, `S42_E2E_CONTAINER`, `S42_E2E_PORT`, `S42_E2E_IMAGE`, `E2E_KEEP=1` (leave the container running for debugging), `E2E_HEADED=1`. Test data lives in `e2e/ha-config/configuration.yaml` and `e2e/lib/fixtures.mjs`. Same Codacy rules as `src/` apply (function declarations, no `any`, no dynamic `obj[var]`).
+**Env vars:** `E2E_LAYOUT`, `E2E_BROWSER` (`chromium` default, `firefox`, `webkit` = Safari engine; install them with `npx playwright install <name>`), `S42_E2E_CONTAINER`, `S42_E2E_PORT`, `S42_E2E_IMAGE`, `S42_E2E_DIST` (test the `dist/` of another worktree), `E2E_KEEP=1` (leave the container running for debugging), `E2E_HEADED=1`. Test data lives in `e2e/ha-config/configuration.yaml` and `e2e/lib/fixtures.mjs`. Same Codacy rules as `src/` apply (function declarations, no `any`, no dynamic `obj[var]`).
 
 ## Codacy Pitfalls (CI blocks on "high" findings)
 

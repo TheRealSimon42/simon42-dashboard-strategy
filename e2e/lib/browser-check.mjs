@@ -1,5 +1,5 @@
 // Opens every view the strategy generated in a real browser and collects everything that went wrong.
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { inspectLovelace } from './page-probe.mjs';
 
 const STRATEGY_URL_PATTERN = /simon42-dashboard-strategy|\/hacsfiles\/|\/local\/community\//i;
@@ -11,6 +11,11 @@ const SETTLE_POLLS_EMPTY = 10; // an empty view must stay empty for longer befor
 // Area views that are empty on purpose (the fixture has an area without entities).
 const EXPECTED_EMPTY = ['guest_room'];
 const POLL_MS = 300;
+const BROWSERS = new Map([
+  ['chromium', chromium],
+  ['firefox', firefox],
+  ['webkit', webkit],
+]);
 const VIEW_TIMEOUT_MS = 60000;
 
 function sleep(ms) {
@@ -54,7 +59,9 @@ function describeProblems(probe, state) {
 }
 
 export async function checkAllViews(settings, tokens) {
-  const browser = await chromium.launch({ headless: !settings.headed });
+  const browserType = BROWSERS.get(settings.browser);
+  if (!browserType) throw new Error(`E2E_BROWSER must be one of ${[...BROWSERS.keys()].join(', ')}`);
+  const browser = await browserType.launch({ headless: !settings.headed });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' });
   const storedTokens = JSON.stringify({
     access_token: tokens.access_token,
