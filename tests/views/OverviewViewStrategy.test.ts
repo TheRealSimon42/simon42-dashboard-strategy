@@ -94,6 +94,7 @@ describe('Overview unavailable-entities badge', () => {
         { entity_id: 'switch.offline', state: 'unavailable' },
       ],
     });
+    hass.config.version = '2026.5.0';
     Registry.resetForTesting();
 
     const view = await Simon42ViewOverviewStrategy.generate(
@@ -107,6 +108,10 @@ describe('Overview unavailable-entities badge', () => {
         text: '1',
         icon: 'mdi:alert-circle-outline',
         color: 'red',
+        tap_action: {
+          action: 'navigate',
+          navigation_path: 'maintenance',
+        },
       },
     ]);
   });
@@ -128,6 +133,7 @@ describe('Overview unavailable-entities badge', () => {
         { entity_id: 'sensor.orphan', state: 'unavailable' },
       ],
     });
+    hass.config.version = '2026.5.0';
     Registry.resetForTesting();
 
     const view = await Simon42ViewOverviewStrategy.generate(
@@ -146,8 +152,64 @@ describe('Overview unavailable-entities badge', () => {
         text: '2',
         icon: 'mdi:alert-circle-outline',
         color: 'red',
+        tap_action: {
+          action: 'navigate',
+          navigation_path: 'maintenance',
+        },
       },
     ]);
+  });
+
+  it.each(['2026.4.4', '2025.12.0', ''])(
+    'uses an entity-independent compatible badge for HA version %s',
+    async (version) => {
+      const hass = makeHass({
+        entities: [{ entity_id: 'sensor.offline', state: 'unavailable', attributes: { unit_of_measurement: 'W' } }],
+      });
+      hass.config.version = version;
+      const view = await Simon42ViewOverviewStrategy.generate(
+        {
+          dashboardConfig: {
+            show_unavailable_alert_badge: true,
+            view_visible_users: { maintenance: ['user-a'] },
+          },
+        },
+        hass
+      );
+
+      expect(view.badges).toEqual([
+        {
+          type: 'custom:simon42-unavailable-alert-badge',
+          count: 1,
+          label: expect.any(String),
+        },
+      ]);
+    }
+  );
+
+  it('shows the shortcut badge independently of maintenance visibility', async () => {
+    const hass = makeHass({ entities: [{ entity_id: 'switch.offline', state: 'unavailable' }] });
+    hass.config.version = '2026.5.0';
+    const view = await Simon42ViewOverviewStrategy.generate(
+      { dashboardConfig: { show_unavailable_alert_badge: true, maintenance_visible_users: ['user-a'] } },
+      hass
+    );
+    expect(view.badges?.[0]).toMatchObject({ type: 'shortcut' });
+    expect(view.badges?.[0]).not.toHaveProperty('visibility');
+  });
+
+  it('keeps the badge visible when the maintenance view is hidden for everyone', async () => {
+    const hass = makeHass({ entities: [{ entity_id: 'switch.offline', state: 'unavailable' }] });
+    hass.config.version = '2026.5.0';
+    const view = await Simon42ViewOverviewStrategy.generate(
+      { dashboardConfig: { show_unavailable_alert_badge: true, view_visible_users: { maintenance: [] } } },
+      hass
+    );
+    expect(view.badges?.[0]).toMatchObject({
+      type: 'shortcut',
+      tap_action: { action: 'navigate', navigation_path: 'maintenance' },
+    });
+    expect(view.badges?.[0]).not.toHaveProperty('visibility');
   });
 
   it('hides the badge when unavailable entities belong only to partially available devices', async () => {

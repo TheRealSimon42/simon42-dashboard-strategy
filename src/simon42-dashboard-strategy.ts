@@ -152,7 +152,7 @@ class Simon42DashboardStrategy extends HTMLElement {
         resolve: () => getStrategy('ll-strategy-simon42-view-climate').generate({ config }, hass),
       },
       {
-        enabled: config.show_maintenance_summary === true,
+        enabled: isUtilityViewEnabled(config, 'maintenance'),
         title: localize('views.maintenance'),
         path: 'maintenance',
         icon: 'mdi:wrench',

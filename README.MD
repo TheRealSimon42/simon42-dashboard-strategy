@@ -585,7 +585,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_person_badges` | boolean | `true` | v1.4.0 | Personen-Chips im Header (auf `false` z.B. für eigene Badges) |
 | `person_badge_layout` | string | `with_state` | v1.4.0 | `minimal`, `with_state` oder `with_state_and_time` |
 | `power_badge_entity` | string | — | v1.4.0 | Live-Badge mit aktuellem Stromverbrauch (Sensor wählbar) |
-| `show_unavailable_alert_badge` | boolean | `false` | v1.4.0 | Reaktives Badge mit Anzahl nicht verfügbarer Geräte/Entitäten; Klick öffnet ein nach Geräten gruppiertes Popup mit den betroffenen Entitäten (gleiche Wartungs-Ausschlüsse wie auf der Wartungsseite; Auto-Hide bei 0) |
+| `show_unavailable_alert_badge` | boolean | `false` | v1.4.0 | Badge mit Anzahl nicht verfügbarer Geräte/Entitäten; Klick navigiert zur Wartungsseite, unabhängig von Wartungs-Kachel und deren Benutzer-Sichtbarkeit. Gleiche Wartungs-Ausschlüsse wie dort; bei 0 ausgeblendet. Die Anzahl wird beim Erstellen des Dashboards ermittelt, nicht live aktualisiert. Vor HA 2026.5 wird ein kompatibles Badge statt des Shortcut-Badges verwendet. |
 | `show_now_playing_badge` | boolean | `false` | v1.4.0 | Badge für gerade spielende Medien (Auto-Hide) |
 | `show_sun_badge` | boolean | `false` | v1.4.0 | Sonnenauf-/-untergangs-Badge (benötigt `sun.sun`) |
 | `show_updates_badge` | boolean | `false` | v1.4.0 | Badge mit Anzahl anstehender Updates (Auto-Hide bei 0) |

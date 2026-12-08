@@ -14,13 +14,14 @@ import type { HomeAssistant } from '../types/homeassistant';
 import type { Simon42StrategyConfig } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from './availability-utils';
 
-export type UtilityViewKey = 'lights' | 'covers' | 'security' | 'batteries' | 'climate';
+export type UtilityViewKey = 'lights' | 'covers' | 'security' | 'batteries' | 'climate' | 'maintenance';
 
 /**
  * True when the given utility view is part of the generated dashboard.
  * Defaults match the summary tiles: lights/covers/security/batteries
- * are opt-out, climate is opt-in. The show_*_view flags (all default
- * false) keep the view available even when its summary tile is hidden.
+ * are opt-out, climate and maintenance are opt-in. The show_*_view flags
+ * keep views available without their tiles; the alert badge does likewise
+ * for maintenance.
  */
 export function isUtilityViewEnabled(config: Simon42StrategyConfig, view: UtilityViewKey): boolean {
   switch (view) {
@@ -34,6 +35,8 @@ export function isUtilityViewEnabled(config: Simon42StrategyConfig, view: Utilit
       return config.show_battery_summary !== false || config.show_battery_view === true;
     case 'climate':
       return config.show_climate_summary === true || config.show_climate_view === true;
+    case 'maintenance':
+      return config.show_maintenance_summary === true || config.show_unavailable_alert_badge === true;
   }
 }
 

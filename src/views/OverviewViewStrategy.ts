@@ -21,7 +21,8 @@ import type {
 import type { AreaRegistryEntry } from '../types/registries';
 import { Registry } from '../Registry';
 import { collectPersons, findWeatherEntity } from '../utils/entity-filter';
-import { buildMaintenanceScan, countUnavailable } from '../utils/maintenance-utils';
+import { buildMaintenanceScan, countUnavailable, haVersionAtLeast } from '../utils/maintenance-utils';
+import '../cards/UnavailableAlertBadge';
 import { getVisibleAreas } from '../utils/name-utils';
 import { createPersonBadges } from '../utils/badge-builder';
 import { createOverviewSection, createCustomCardsSection } from '../sections/OverviewSection';
@@ -338,12 +339,20 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
       const maintenanceScan = buildMaintenanceScan(hass, dashboardConfig);
       const count = countUnavailable(hass, maintenanceScan);
       if (count > 0) {
-        alertBadges.push({
-          type: 'shortcut',
-          text: String(count),
-          icon: 'mdi:alert-circle-outline',
-          color: 'red',
-        });
+        const badge: LovelaceBadgeConfig = haVersionAtLeast(hass, 2026, 5)
+          ? {
+              type: 'shortcut',
+              text: String(count),
+              icon: 'mdi:alert-circle-outline',
+              color: 'red',
+              tap_action: { action: 'navigate', navigation_path: 'maintenance' },
+            }
+          : {
+              type: 'custom:simon42-unavailable-alert-badge',
+              count,
+              label: localize('editor.show_unavailable_alert_badge'),
+            };
+        alertBadges.push(badge);
       }
     }
 

@@ -96,7 +96,7 @@ export function getViewOptions(host: StrategyEditorHost): RuleOption[] {
   add(isUtilityViewEnabled(config, 'security'), 'security', 'views.security');
   add(isUtilityViewEnabled(config, 'batteries'), 'batteries', 'views.batteries');
   add(isUtilityViewEnabled(config, 'climate'), 'climate', 'views.climate');
-  add(config.show_maintenance_summary === true, 'maintenance', 'views.maintenance');
+  add(isUtilityViewEnabled(config, 'maintenance'), 'maintenance', 'views.maintenance');
   add(config.show_camera_view === true, 'cameras', 'views.cameras');
 
   const roomVisibility = config.room_visibility || {};
