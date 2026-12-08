@@ -179,7 +179,9 @@ npm run watch       # Dev + auto-rebuild on file changes
 
 ## E2E Test
 
-`npm run test:e2e` runs the **already built** `dist/` in a real Home Assistant (Docker) and a real browser (Playwright/Chromium). It builds nothing itself and never touches `src/` or `dist/` (mounted read-only) — run `npm run build` first. It is not part of `npm test` (vitest only picks up `tests/**`) and not wired into CI.
+`npm run test:e2e` runs the **already built** `dist/` in a real Home Assistant (Docker) and a real browser (Playwright/Chromium). It builds nothing itself and never touches `src/` or `dist/` (mounted read-only) — run `npm run build` first. It is not part of `npm test` (vitest only picks up `tests/**`).
+
+**CI:** `.github/workflows/e2e.yml` runs it on every pull request and push to `main`, once per layout (`hacs`, `marketplace`) in Chromium on `ubuntu-latest`: `npm ci` → `npm run build` → `docker pull` of the HA image → `npx playwright install --with-deps chromium` → `npm run test:e2e`. On failure the screenshots are uploaded as artifact `e2e-screenshots-<layout>`. No secrets needed, so fork PRs run it too. It is not a required check (repository rules unchanged); it tests against `home-assistant:stable`, so a new HA release can turn it red without a change in this repo.
 
 **Requirements:** a running Docker daemon (Colima is fine), the image `ghcr.io/home-assistant/home-assistant:stable` pulled locally, and Chromium (`npx playwright install chromium`, once). Colima only mounts paths below the home directory — the test mounts only repo files, so the worktree must live there.
 
