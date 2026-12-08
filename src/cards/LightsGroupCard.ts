@@ -11,6 +11,7 @@ import { localize } from '../utils/localize';
 import { stripAreaName, getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
+import { primeUserEntityNames } from '../utils/entity-names';
 
 declare global {
   interface Window {
@@ -186,6 +187,7 @@ class Simon42LightsGroupCard extends LitElement {
     if (!this._cachedSourceIds) {
       if (!Registry.initialized) return;
       this._cachedSourceIds = new Set(this._getSourceLightEntities());
+      this._primeDisplayNames(this._cachedSourceIds);
     }
 
     // Always propagate hass to child cards
@@ -271,6 +273,21 @@ class Simon42LightsGroupCard extends LitElement {
     const areaId = Registry.getAreaIdForEntity(entityId);
     this._cachedAreaForEntity.set(entityId, areaId);
     return areaId;
+  }
+
+  /** User-given names (#540) arrive asynchronously; the room view usually
+   *  loaded them in generate() already, so this rarely changes a tile. */
+  private _primeDisplayNames(entityIds: Iterable<string>): void {
+    if (!this.hass || !this._config.area) return;
+    void primeUserEntityNames(this.hass, entityIds).then((changed) => {
+      if (changed) this._refreshTileNames();
+    });
+  }
+
+  private _refreshTileNames(): void {
+    for (const [entityId, card] of this._tileCards) {
+      card.setConfig(this._buildTileConfig(entityId));
+    }
   }
 
   private _getDisplayName(entityId: string): string | undefined {
@@ -542,6 +559,13 @@ class Simon42LightsGroupCard extends LitElement {
 
     const card = document.createElement('hui-tile-card') as LovelaceCardElement;
     card.hass = this.hass;
+    card.setConfig(this._buildTileConfig(entityId));
+    card.dataset.entityId = entityId;
+    this._tileCards.set(entityId, card);
+    return card;
+  }
+
+  private _buildTileConfig(entityId: string): Record<string, unknown> {
     const cardConfig: any = { type: 'tile', entity: entityId, vertical: false, state_content: 'last_changed' };
     const displayName = this._getDisplayName(entityId);
     if (displayName) {
@@ -556,10 +580,7 @@ class Simon42LightsGroupCard extends LitElement {
       cardConfig.features = [{ type: 'light-brightness' }];
       cardConfig.features_position = 'inline';
     }
-    card.setConfig(cardConfig);
-    card.dataset.entityId = entityId;
-    this._tileCards.set(entityId, card);
-    return card;
+    return cardConfig;
   }
 
   private _isExpanded(entityId: string): boolean {

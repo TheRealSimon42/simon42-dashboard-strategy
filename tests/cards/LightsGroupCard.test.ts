@@ -19,7 +19,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { Registry } from '../../src/Registry';
-import { makeHass, type HassFixtureSpec } from '../fixtures/hass';
+import { makeHass, registryCallWS, type HassFixtureSpec } from '../fixtures/hass';
+import { primeUserEntityNames, resetEntityNameCacheForTesting } from '../../src/utils/entity-names';
 import type { HomeAssistant } from '../../src/types/homeassistant';
 
 interface AreaGroup {
@@ -35,6 +36,7 @@ interface LightsCardInternals {
   _getSourceLightEntities(): string[];
   _groupByAreas(lights: string[]): AreaGroup[];
   _buildHeadingConfig(lights: string[], opts: Record<string, unknown>): Record<string, unknown>;
+  _getDisplayName(entityId: string): string | undefined;
   _buildHierarchy(lights: string[]): { topLevelIds: string[]; nodes: Map<string, { entityId: string; childIds: string[] }> };
 }
 
@@ -139,6 +141,72 @@ describe('area-grouped layout', () => {
     });
     expect(unlinked).toMatchObject({ type: 'heading', heading: 'Abstellkammer', heading_style: 'subtitle' });
     expect(unlinked).not.toHaveProperty('tap_action');
+  });
+});
+
+describe('tile names in a room (#540)', () => {
+  it('shows the user-given name without device prefix, area name stripped', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'flur', name: 'Flur' }],
+      devices: [{ id: 'dev_flur', area_id: 'flur', name: 'S1PMG3-Flurlicht' }],
+      entities: [
+        {
+          entity_id: 'light.ceiling_lights',
+          device_id: 'dev_flur',
+          attributes: { friendly_name: 'S1PMG3-Flurlicht Flurlicht' },
+          name: 'Flurlicht',
+          user_name: 'Flurlicht',
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    Registry.resetForTesting();
+    const namedHass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(namedHass, {});
+    const card = makeCard(namedHass, { group_type: 'all', group_by_areas: false, area: namedHass.areas.flur });
+    expect(card._getDisplayName('light.ceiling_lights')).toBe('S1PMG3-Flurlicht Flurlicht');
+
+    await primeUserEntityNames(namedHass, ['light.ceiling_lights']);
+    expect(card._getDisplayName('light.ceiling_lights')).toBe('Flurlicht');
+  });
+
+  it('names the members of a nested integration group (group_entities) the same way', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'flur', name: 'Flur' }],
+      devices: [{ id: 'dev_spot', area_id: 'flur', name: 'Z2M Spot 1' }],
+      entities: [
+        { entity_id: 'light.decke', area_id: 'flur', attributes: { group_entities: ['light.spot_1'] } },
+        {
+          entity_id: 'light.spot_1',
+          device_id: 'dev_spot',
+          attributes: { friendly_name: 'Z2M Spot 1 Flur Spot links' },
+          user_name: 'Flur Spot links',
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    Registry.resetForTesting();
+    const callWS = vi.fn(registryCallWS(spec));
+    const namedHass = makeHass({ ...spec, callWS });
+    Registry.initialize(namedHass, {});
+    const card = makeCard(namedHass, {
+      group_type: 'all',
+      group_by_areas: false,
+      nested_groups: true,
+      entities: ['light.decke', 'light.spot_1'],
+      area: namedHass.areas.flur,
+    });
+    const { nodes } = card._buildHierarchy(card._getSourceLightEntities());
+    expect(nodes.get('light.decke')?.childIds).toEqual(['light.spot_1']);
+
+    // The member is part of the source list the card primes
+    await primeUserEntityNames(namedHass, card._getSourceLightEntities());
+    expect(callWS.mock.calls[0][0]).toMatchObject({ entity_ids: ['light.decke', 'light.spot_1'] });
+    expect(card._getDisplayName('light.spot_1')).toBe('Spot links');
+  });
+
+  it('leaves the name to HA outside a room (lights view)', () => {
+    expect(makeCard(hass, { group_type: 'all' })._getDisplayName('light.flur')).toBeUndefined();
   });
 });
 
