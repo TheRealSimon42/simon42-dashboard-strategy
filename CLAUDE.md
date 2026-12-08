@@ -177,6 +177,20 @@ npm run build-dev   # Development (source maps)
 npm run watch       # Dev + auto-rebuild on file changes
 ```
 
+## E2E Test
+
+`npm run test:e2e` runs the **already built** `dist/` in a real Home Assistant (Docker) and a real browser (Playwright/Chromium). It builds nothing itself and never touches `src/` or `dist/` (mounted read-only) — run `npm run build` first. It is not part of `npm test` (vitest only picks up `tests/**`) and not wired into CI.
+
+**Requirements:** a running Docker daemon (Colima is fine), the image `ghcr.io/home-assistant/home-assistant:stable` pulled locally, and Chromium (`npx playwright install chromium`, once). Colima only mounts paths below the home directory — the test mounts only repo files, so the worktree must live there.
+
+**What it does:** starts a throw-away container (`s42-e2e`, host port 18124), onboards through the API with a random password (never printed), seeds 2 floors / 6 areas (one without entities) with demo + template entities (light, light group, cover, climate, battery incl. a low one, window/door contacts, lock, camera), saves a storage dashboard with the strategy and registers the resource. Then it opens **every generated view** by URL and fails on: error cards / `hui-warning`, the HA error screen, an unexpectedly empty view, ChunkLoadErrors, uncaught page errors, console errors or HTTP/network failures that come from the strategy (URL or message matches), or a missing "loaded" log line. Unrelated HA console noise is listed but does not fail. Waits are conditions (config ready, route, DOM stable), not fixed sleeps. Screenshots land in `e2e/screenshots/<layout>/` (gitignored). The container is always removed at the end, and only that one.
+
+**Layouts** (users hit both; select with `E2E_LAYOUT`):
+- `hacs` (default): files served at `/hacsfiles/simon42-dashboard-strategy/` — plain HA has no such route, so the helper component `e2e/ha-config/custom_components/s42_e2e` registers it like HACS does.
+- `marketplace`: first install through the HA Marketplace, files in `<config>/www/community/simon42-dashboard-strategy/`, served as `/local/community/...`. HA keeps serving the old `/hacsfiles` path only if `www/community` already existed when the Marketplace integration was set up. So the test copies the files afterwards and checks that `/hacsfiles` answers 404, otherwise a hard-coded chunk path (#550/#552) would pass by accident.
+
+**Env vars:** `E2E_LAYOUT`, `E2E_BROWSER` (`chromium` default, `firefox`, `webkit` = Safari engine; install them with `npx playwright install <name>`), `S42_E2E_CONTAINER`, `S42_E2E_PORT`, `S42_E2E_IMAGE`, `S42_E2E_DIST` (test the `dist/` of another worktree), `E2E_KEEP=1` (leave the container running for debugging), `E2E_HEADED=1`. Test data lives in `e2e/ha-config/configuration.yaml` and `e2e/lib/fixtures.mjs`. Same Codacy rules as `src/` apply (function declarations, no `any`, no dynamic `obj[var]`).
+
 ## Codacy Pitfalls (CI blocks on "high" findings)
 
 - **No `const fn = () => ...` arrow function assignments** — Biome's Qwik rule false-positives on them ("Non-serializable expression must be wrapped with $(...)"). Use `function` declarations instead. Applies to src AND test files, and to **function-local** const arrows too, not just module level (hit repeatedly, latest in #336).
