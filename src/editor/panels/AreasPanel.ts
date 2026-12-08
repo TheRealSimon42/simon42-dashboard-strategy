@@ -39,6 +39,7 @@ import { findUpsEntityGroups } from '../../views/RoomViewStrategy';
 import { stateFor } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 import { setAreaDisplayTypeOverride, setGlobalAreaDisplayType } from '../area-display-options';
+import { moveArea, resolveAreaOrder } from '../area-order';
 import { renderStackOrderPanel } from './StackOrderPanel';
 import { deviceLookupFromRecord, getEffectiveDeviceAreaId } from '../../utils/device-utils';
 
@@ -326,14 +327,9 @@ function renderAreaItems(
     return html`<div class="empty-state">${localize('editor.no_areas')}</div>`;
   }
 
-  // Sort areas by configured order
-  const sortedAreas = [...allAreas].sort((a, b) => {
-    const orderA = areaOrder.indexOf(a.area_id);
-    const orderB = areaOrder.indexOf(b.area_id);
-    const effectiveA = orderA !== -1 ? orderA : 9999 + allAreas.indexOf(a);
-    const effectiveB = orderB !== -1 ? orderB : 9999 + allAreas.indexOf(b);
-    return effectiveA - effectiveB;
-  });
+  // Same order the drag & drop handler works on
+  const order = resolveAreaOrder(allAreas, areaOrder);
+  const sortedAreas = [...allAreas].sort((a, b) => order.indexOf(a.area_id) - order.indexOf(b.area_id));
 
   return sortedAreas.map((area) => {
     const isHidden = hiddenAreas.includes(area.area_id);
@@ -1333,23 +1329,13 @@ function handleDrop(host: StrategyEditorHost, ev: DragEvent): void {
   if (!draggedAreaId || !dropAreaId) return;
 
   // Compute new order from current config state (NOT from DOM)
-  const currentOrder = getAreaOrder(host);
-  const draggedIndex = currentOrder.indexOf(draggedAreaId);
-  const dropIndex = currentOrder.indexOf(dropAreaId);
-  if (draggedIndex === -1 || dropIndex === -1) return;
-
-  const newOrder = [...currentOrder];
-  newOrder.splice(draggedIndex, 1);
-  newOrder.splice(dropIndex, 0, draggedAreaId);
-
-  updateAreaOrder(host, newOrder);
+  const newOrder = moveArea(getAreaOrder(host), draggedAreaId, dropAreaId);
+  if (newOrder) updateAreaOrder(host, newOrder);
 }
 
 function getAreaOrder(host: StrategyEditorHost): string[] {
   if (!host._hass) return [];
-  const configOrder = host._config.areas_display?.order;
-  if (configOrder && configOrder.length > 0) return [...configOrder];
-  return Object.keys(host._hass.areas);
+  return resolveAreaOrder(Object.values(host._hass.areas), host._config.areas_display?.order ?? []);
 }
 
 function updateAreaOrder(host: StrategyEditorHost, newOrder: string[]): void {
