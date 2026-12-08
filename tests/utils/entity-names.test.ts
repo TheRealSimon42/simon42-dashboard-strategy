@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  FAILED_LOOKUP_RETRY_MS,
   getEntityDisplayName,
   primeUserEntityNames,
   resetEntityNameCacheForTesting,
@@ -208,6 +209,41 @@ describe('getEntityDisplayName', () => {
 
     await primeUserEntityNames(hass, ['light.ceiling_lights']);
     expect(callWS).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a failed lookup once FAILED_LOOKUP_RETRY_MS has passed', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-08T10:00:00Z'));
+      const spec = caseSpec(CASES[2]);
+      const answer = registryCallWS(spec);
+      let online = false;
+      const callWS = vi.fn(function flaky(msg: { type: string; [key: string]: unknown }) {
+        return online ? answer(msg) : Promise.reject(new Error('connection lost'));
+      });
+      const hass = makeHass({ ...spec, callWS });
+
+      await expect(primeUserEntityNames(hass, ['light.ceiling_lights'])).resolves.toBe(false);
+      expect(getEntityDisplayName('light.ceiling_lights', hass)).toBe('S1PMG3-Flurlicht Flurlicht');
+
+      // Connection is back, but the retry window is still running: no new call
+      online = true;
+      vi.setSystemTime(new Date(Date.now() + FAILED_LOOKUP_RETRY_MS - 1));
+      await expect(primeUserEntityNames(hass, ['light.ceiling_lights'])).resolves.toBe(false);
+      expect(callWS).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date(Date.now() + 1));
+      await expect(primeUserEntityNames(hass, ['light.ceiling_lights'])).resolves.toBe(true);
+      expect(callWS).toHaveBeenCalledTimes(2);
+      expect(getEntityDisplayName('light.ceiling_lights', hass)).toBe('Flurlicht');
+
+      // A successful answer is kept: no further calls later on
+      vi.setSystemTime(new Date(Date.now() + 10 * FAILED_LOOKUP_RETRY_MS));
+      await primeUserEntityNames(hass, ['light.ceiling_lights']);
+      expect(callWS).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('uses the friendly_name when hass has no callWS', async () => {

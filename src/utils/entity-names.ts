@@ -24,6 +24,8 @@ interface UserNameEntry {
   friendlyName: string | undefined;
   /** user-given registry name, null when the user gave none (or the lookup failed) */
   userName: string | null;
+  /** set when the lookup failed: from this time (ms) on, the next prime asks again */
+  retryAt?: number;
 }
 
 interface RegistryEntryPayload {
@@ -32,6 +34,9 @@ interface RegistryEntryPayload {
 
 const _userNames = new Map<string, UserNameEntry>();
 const _pending = new Map<string, Promise<boolean>>();
+
+/** A failed lookup (e.g. a short connection drop while loading) is asked again after this. */
+export const FAILED_LOOKUP_RETRY_MS = 60_000;
 
 function stateOf(hass: HomeAssistant, entityId: string): HassEntity | undefined {
   return Reflect.get(hass.states as Record<string, unknown>, entityId) as HassEntity | undefined;
@@ -64,18 +69,21 @@ async function fetchUserNames(hass: HomeAssistant, entityIds: string[]): Promise
     });
   } catch (error: unknown) {
     // Older HA, missing permission, dropped connection: keep the friendly_name.
-    // Remember the miss so the same entities are not asked again until renamed.
+    // Remember the miss so the next prime calls do not hammer HA; retried after
+    // FAILED_LOOKUP_RETRY_MS or as soon as the entity is renamed.
     debugLog('Entity registry lookup failed, keeping friendly_name', error);
     result = null;
   } finally {
     for (const id of entityIds) _pending.delete(id);
   }
+  const retryAt = result === null ? Date.now() + FAILED_LOOKUP_RETRY_MS : undefined;
   for (const id of entityIds) {
     const payload = result ? (Reflect.get(result, id) as RegistryEntryPayload | null | undefined) : undefined;
     const name = payload?.name;
     _userNames.set(id, {
       friendlyName: friendlyNames.get(id),
       userName: typeof name === 'string' && name.trim() !== '' ? name : null,
+      ...(retryAt === undefined ? {} : { retryAt }),
     });
   }
   return result !== null;
@@ -84,7 +92,8 @@ async function fetchUserNames(hass: HomeAssistant, entityIds: string[]): Promise
 /**
  * Loads the user-given names of the given entities in one WebSocket call.
  * Entities already cached (and not renamed since), without a registry entry
- * or already being loaded are skipped. Never rejects.
+ * or already being loaded are skipped; a failed lookup is retried after
+ * FAILED_LOOKUP_RETRY_MS. Never rejects.
  *
  * @returns true when new registry data arrived — callers that already
  *          rendered names may want to refresh them.
@@ -99,7 +108,8 @@ export async function primeUserEntityNames(hass: HomeAssistant, entityIds: Itera
       waits.push(pending);
       continue;
     }
-    if (freshEntry(id, hass)) continue;
+    const cached = freshEntry(id, hass);
+    if (cached && (cached.retryAt === undefined || Date.now() < cached.retryAt)) continue;
     // Only registry entities can carry a user-given name
     if (!Reflect.has(hass.entities, id)) continue;
     missing.push(id);

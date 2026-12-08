@@ -37,6 +37,7 @@ interface LightsCardInternals {
   _groupByAreas(lights: string[]): AreaGroup[];
   _buildHeadingConfig(lights: string[], opts: Record<string, unknown>): Record<string, unknown>;
   _getDisplayName(entityId: string): string | undefined;
+  _buildHierarchy(lights: string[]): { topLevelIds: string[]; nodes: Map<string, { entityId: string; childIds: string[] }> };
 }
 
 const defined = new Map<string, new () => LightsCardInternals>();
@@ -169,7 +170,83 @@ describe('tile names in a room (#540)', () => {
     expect(card._getDisplayName('light.ceiling_lights')).toBe('Flurlicht');
   });
 
+  it('names the members of a nested integration group (group_entities) the same way', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'flur', name: 'Flur' }],
+      devices: [{ id: 'dev_spot', area_id: 'flur', name: 'Z2M Spot 1' }],
+      entities: [
+        { entity_id: 'light.decke', area_id: 'flur', attributes: { group_entities: ['light.spot_1'] } },
+        {
+          entity_id: 'light.spot_1',
+          device_id: 'dev_spot',
+          attributes: { friendly_name: 'Z2M Spot 1 Flur Spot links' },
+          user_name: 'Flur Spot links',
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    Registry.resetForTesting();
+    const callWS = vi.fn(registryCallWS(spec));
+    const namedHass = makeHass({ ...spec, callWS });
+    Registry.initialize(namedHass, {});
+    const card = makeCard(namedHass, {
+      group_type: 'all',
+      group_by_areas: false,
+      nested_groups: true,
+      entities: ['light.decke', 'light.spot_1'],
+      area: namedHass.areas.flur,
+    });
+    const { nodes } = card._buildHierarchy(card._getSourceLightEntities());
+    expect(nodes.get('light.decke')?.childIds).toEqual(['light.spot_1']);
+
+    // The member is part of the source list the card primes
+    await primeUserEntityNames(namedHass, card._getSourceLightEntities());
+    expect(callWS.mock.calls[0][0]).toMatchObject({ entity_ids: ['light.decke', 'light.spot_1'] });
+    expect(card._getDisplayName('light.spot_1')).toBe('Spot links');
+  });
+
   it('leaves the name to HA outside a room (lights view)', () => {
     expect(makeCard(hass, { group_type: 'all' })._getDisplayName('light.flur')).toBeUndefined();
+  });
+});
+
+describe('nested light groups', () => {
+  function groupSpec(memberAttribute: 'entity_id' | 'group_entities'): HassFixtureSpec {
+    return {
+      entities: [
+        {
+          entity_id: 'light.decke',
+          state: 'on',
+          attributes: { [memberAttribute]: ['light.spot_1', 'light.spot_2'] },
+        },
+        { entity_id: 'light.spot_1', state: 'on' },
+        { entity_id: 'light.spot_2', state: 'on' },
+        { entity_id: 'light.stehlampe', state: 'on' },
+      ],
+    };
+  }
+
+  function hierarchyFor(memberAttribute: 'entity_id' | 'group_entities') {
+    Registry.resetForTesting();
+    const groupHass = makeHass(groupSpec(memberAttribute));
+    Registry.initialize(groupHass, {});
+    const card = makeCard(groupHass, { config: {}, group_by_areas: false, nested_groups: true });
+    return card._buildHierarchy(card._getSourceLightEntities());
+  }
+
+  it('nests the members of a light group (entity_id attribute)', () => {
+    const { topLevelIds, nodes } = hierarchyFor('entity_id');
+    expect(topLevelIds).not.toContain('light.spot_1');
+    expect(topLevelIds).not.toContain('light.spot_2');
+    expect(nodes.get('light.decke')?.childIds).toEqual(['light.spot_1', 'light.spot_2']);
+  });
+
+  it('nests the members of an integration group (group_entities attribute, e.g. Zigbee2MQTT)', () => {
+    const { topLevelIds, nodes } = hierarchyFor('group_entities');
+    expect(topLevelIds).toContain('light.decke');
+    expect(topLevelIds).toContain('light.stehlampe');
+    expect(topLevelIds).not.toContain('light.spot_1');
+    expect(topLevelIds).not.toContain('light.spot_2');
+    expect(nodes.get('light.decke')?.childIds).toEqual(['light.spot_1', 'light.spot_2']);
   });
 });
