@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest';
 
 import { makeHass } from '../fixtures/hass';
 import {
+  assignScenesToLights,
   lightGroupMembers,
   scenesForLightGroup,
   sceneLabel,
@@ -201,5 +202,46 @@ describe('sceneLabel', () => {
       ],
     });
     expect(sceneLabel(native, 'scene.feierabend', 'light.buro')).toBe('Feierabend');
+  });
+});
+
+describe('assignScenesToLights', () => {
+  // Whole room group ⊃ "Sofa" group (one lamp) ⊃ the lamp itself, all colour-temperature capable
+  const nested = makeHass({
+    entities: [
+      {
+        entity_id: 'light.raum',
+        attributes: {
+          friendly_name: 'Raum',
+          entity_id: ['light.lampe', 'light.decke'],
+          supported_color_modes: ['color_temp'],
+        },
+      },
+      {
+        entity_id: 'light.sofa',
+        attributes: { friendly_name: 'Sofa', entity_id: ['light.lampe'], supported_color_modes: ['color_temp'] },
+      },
+      { entity_id: 'light.lampe', attributes: { friendly_name: 'Lampe', supported_color_modes: ['color_temp'] } },
+      { entity_id: 'light.decke', attributes: { friendly_name: 'Decke', supported_color_modes: ['color_temp'] } },
+      { entity_id: 'scene.alles', attributes: { friendly_name: 'Alles', entity_id: ['light.lampe', 'light.decke'] } },
+      { entity_id: 'scene.lesen', attributes: { friendly_name: 'Lesen', entity_id: ['light.lampe'] } },
+      { entity_id: 'scene.decke_hell', attributes: { friendly_name: 'Decke hell', entity_id: ['light.decke'] } },
+    ],
+  });
+  const lights = ['light.raum', 'light.sofa', 'light.lampe', 'light.decke'];
+  const scenes = ['scene.alles', 'scene.lesen', 'scene.decke_hell'];
+
+  it('shows each scene once, at the most specific light that owns it', () => {
+    const assignment = assignScenesToLights(nested, lights, scenes);
+    expect(Object.fromEntries(assignment)).toEqual({
+      'light.raum': ['scene.alles'],
+      'light.sofa': ['scene.lesen'],
+      'light.decke': ['scene.decke_hell'],
+    });
+  });
+
+  it('falls back to the bigger group when the specific light is not part of the card', () => {
+    const assignment = assignScenesToLights(nested, ['light.raum'], scenes);
+    expect(assignment.get('light.raum')).toEqual(['scene.alles', 'scene.decke_hell', 'scene.lesen']);
   });
 });

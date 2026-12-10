@@ -12,7 +12,7 @@ import { stripAreaName, getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
-import { scenesForLightGroup, sceneLabel } from '../utils/scene-groups';
+import { assignScenesToLights, sceneLabel } from '../utils/scene-groups';
 
 declare global {
   interface Window {
@@ -97,6 +97,8 @@ class Simon42LightsGroupCard extends LitElement {
   private _lightNodes: Map<string, HTMLElement> = new Map();
   private _chipRows: Map<string, HTMLElement> = new Map();
   private _cachedSceneIds: string[] | null = null;
+  // Scene → light assignment of the current reconcile (most specific light wins)
+  private _sceneAssignment: Map<string, string[]> = new Map();
 
   static styles = css`
     :host {
@@ -647,8 +649,15 @@ class Simon42LightsGroupCard extends LitElement {
   }
 
   private _scenesFor(entityId: string): string[] {
-    if (this._config.scene_chips !== true || !this.hass) return [];
-    return scenesForLightGroup(this.hass, entityId, this._sceneCandidates());
+    if (this._config.scene_chips !== true) return [];
+    return this._sceneAssignment.get(entityId) ?? [];
+  }
+
+  /** Recomputed once per reconcile (not per hass update), over all source
+   *  lights of the card, so a scene lands at the same light whatever is on. */
+  private _refreshSceneAssignment(): void {
+    if (this._config.scene_chips !== true || !this.hass || !this._cachedSourceIds) return;
+    this._sceneAssignment = assignScenesToLights(this.hass, [...this._cachedSourceIds], this._sceneCandidates());
   }
 
   private _activateScene(sceneId: string): void {
@@ -990,6 +999,8 @@ class Simon42LightsGroupCard extends LitElement {
     this._lastLightsList = lightsKey;
 
     if (lights.length === 0) return;
+
+    this._refreshSceneAssignment();
 
     const groupByFloors = this._config.group_by_floors === true;
     const groupByAreas = this._config.group_by_areas === true;

@@ -133,6 +133,69 @@ export function scenesForLightGroup(hass: HomeAssistant, lightId: string, sceneI
     .map((entry) => entry.sceneId);
 }
 
+function isStrictSubset(small: Set<string>, big: Set<string>): boolean {
+  if (small.size >= big.size) return false;
+  for (const id of small) if (!big.has(id)) return false;
+  return true;
+}
+
+function sameSet(a: Set<string>, b: Set<string>): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
+}
+
+/**
+ * Scenes for every light of one card, each scene shown only at the most
+ * specific light that owns it. With the plain subset rule a scene for the
+ * sofa lamp would match the lamp, its "Sofa" group and the whole-room group
+ * alike and show up three times. Here a match is dropped when another
+ * matching light of the same card covers a strict subset of its members
+ * (more specific), and on equal member sets the group wins over the light it
+ * contains (so a one-lamp group keeps its chips at the group).
+ *
+ * Returns only lights that end up with at least one scene.
+ */
+export function assignScenesToLights(
+  hass: HomeAssistant,
+  lightIds: string[],
+  sceneIds: string[]
+): Map<string, string[]> {
+  const candidates = new Map<string, string[]>();
+  const covers = new Map<string, Set<string>>();
+  for (const lightId of lightIds) {
+    const scenes = scenesForLightGroup(hass, lightId, sceneIds);
+    if (scenes.length === 0) continue;
+    candidates.set(lightId, scenes);
+    covers.set(lightId, new Set(lightGroupMembers(hass, lightId)));
+  }
+
+  const owners = new Map<string, string[]>();
+  for (const [lightId, scenes] of candidates) {
+    for (const sceneId of scenes) {
+      const list = owners.get(sceneId);
+      if (list) list.push(lightId);
+      else owners.set(sceneId, [lightId]);
+    }
+  }
+
+  function loses(lightId: string, rivals: string[]): boolean {
+    const own = covers.get(lightId) ?? new Set<string>();
+    return rivals.some((rival) => {
+      if (rival === lightId) return false;
+      const other = covers.get(rival) ?? new Set<string>();
+      if (isStrictSubset(other, own)) return true;
+      // Equal member sets: the group that lists the other light keeps it.
+      return sameSet(other, own) && other.has(lightId) && !own.has(rival);
+    });
+  }
+
+  const result = new Map<string, string[]>();
+  for (const [lightId, scenes] of candidates) {
+    const kept = scenes.filter((sceneId) => !loses(lightId, owners.get(sceneId) ?? []));
+    if (kept.length > 0) result.set(lightId, kept);
+  }
+  return result;
+}
+
 /**
  * Chip label for a scene. Hue publishes the bare scene name ("Entspannen")
  * alongside the prefixed friendly name ("Wohnzimmer Entspannen"); where that
