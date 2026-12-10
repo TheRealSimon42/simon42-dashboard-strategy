@@ -20,6 +20,8 @@ interface EntityFixture {
   area_id?: string | null;
   device_id?: string | null;
   hidden_by?: string | null;
+  /** Display entry `hidden` (hass.entities) — what Registry checks */
+  hidden?: boolean;
   disabled_by?: string | null;
   platform?: string;
   labels?: string[];
@@ -116,6 +118,7 @@ export function makeHass(spec: HassFixtureSpec = {}): HomeAssistant {
       area_id: e.area_id ?? null,
       device_id: e.device_id ?? null,
       hidden_by: e.hidden_by ?? null,
+      ...(e.hidden !== undefined ? { hidden: e.hidden } : {}),
       disabled_by: e.disabled_by ?? null,
       platform: e.platform,
       labels: e.labels ?? [],
