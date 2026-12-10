@@ -145,6 +145,21 @@ describe('createOverviewSection', () => {
     expect(sceneTile).not.toHaveProperty('state_content');
   });
 
+  it('hides the state line of a light favorite when show_state is off and hide_last_changed is on', () => {
+    const hass = makeHass({ entities: [{ entity_id: 'light.kitchen', state: 'on' }] });
+    const config = {
+      favorite_entities: ['light.kitchen'],
+      favorites_show_state: false,
+      favorites_hide_last_changed: true,
+    };
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const lightTile = section?.cards?.find((card) => card.entity === 'light.kitchen');
+
+    expect(lightTile).toMatchObject({ type: 'tile', hide_state: true });
+    expect(lightTile).not.toHaveProperty('state_content');
+  });
+
   it('treats the scene state as last_changed regardless of show_state', () => {
     const hass = makeHass({
       entities: [
