@@ -238,6 +238,8 @@ Automations-Idee: Anwesenheits-Automationen zusätzlich auf den Modus bedingen �
 | Staubsauger | Saugroboter & Mähroboter mit Status |
 | Wartung | Anstehende Updates & niedrige Batterien auf einen Blick |
 
+Ihre Überschriften lassen sich wie die der übrigen Sections einzeln ausblenden *(ab v1.6.0)* — im Editor unter „Abschnitts-Überschriften ausblenden“ oder per YAML, z.B. `hidden_section_headings: [vacuums]`. Die Karten der Section bleiben dabei stehen.
+
 **Bedingte Sichtbarkeit** *(ab v1.4.0)* — Jede Section (und jede Raum-View) kann an einen Entity-Zustand geknüpft werden. Beispiel: Agenda nur an Werktagen anzeigen:
 
 ```yaml
@@ -567,7 +569,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `sections_order` | string[] | Standard-Reihenfolge | v1.3.5 | Reihenfolge der Übersichts-Sections (im Editor per Drag & Drop) |
-| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden |
+| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden (Checkboxen im Editor unter „Abschnitts-Überschriften ausblenden“). Mögliche Werte: `overview`, `summaries`, `favorites`, `custom_cards`, `areas`, `areas_other`, `weather`, `energy`; ab v1.6.0 auch die Zusatz-Sections `plants`, `agenda`, `todos`, `persons`, `vacuums`, `maintenance` |
 | `section_visibility` | object | `{}` | v1.4.0 | Sections nur bei bestimmtem Entity-Zustand anzeigen (siehe oben) |
 | `show_weather` | boolean | `true` | — | Wetter-Section |
 | `weather_entity` | string | auto | v1.4.0 | Explizite Wetter-Entität (Standard: automatische Erkennung) |
