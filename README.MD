@@ -263,6 +263,8 @@ strategy:
 
 **Kompakte Anordnung der Abschnitte** *(ab v1.4.0)* — `dense_section_placement` füllt Lücken im Raster aller generierten Ansichten auf (dichte Anordnung). Abschnitte können dadurch von der konfigurierten Reihenfolge abweichen — deshalb opt-in.
 
+**Spaltenanzahl der Übersicht** *(ab v1.6.0)* — `overview_max_columns` legt fest, wie viele Abschnitte die Übersicht höchstens nebeneinander zeigt (1–10, Standard 3 wie bisher). Auf großen Wandtablets nutzen 4 oder 5 Spalten die Breite besser aus; HA zeigt nie mehr Spalten, als auf den Bildschirm passen. Einstellbar im Editor unter „Übersicht". Gilt nur für die Übersicht, nicht für Raum- und Zusammenfassungs-Ansichten.
+
 ### Bereiche & Räume
 
 **Etagen-Gruppierung** — Bereiche können nach Etagen gegliedert werden. Jede Etage bekommt eine eigene Section mit Überschrift.
@@ -558,6 +560,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
 | `background` | object | — | v1.4.0 | Hintergrundbild für alle Views im HA-View-Schema (`image`, `opacity`, `attachment`, `size`, `alignment`, `repeat`) |
 | `dense_section_placement` | boolean | `false` | v1.4.0 | Lücken im Raster aller generierten Ansichten auffüllen (Abschnitte können von der konfigurierten Reihenfolge abweichen) |
+| `overview_max_columns` | number (1–10) | `3` | v1.6.0 | Höchstzahl der Abschnitts-Spalten der Übersicht (`max_columns` der Übersichts-View) |
 
 **Sections & Reihenfolge**
 

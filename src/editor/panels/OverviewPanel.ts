@@ -14,6 +14,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { Simon42StrategyConfig } from '../../types/strategy';
 import { localize } from '../../utils/localize';
+import { DEFAULT_OVERVIEW_MAX_COLUMNS, MAX_OVERVIEW_MAX_COLUMNS, overviewMaxColumns } from '../../utils/view-builder';
 import { getAlarmEntities, getSelectEntities } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 
@@ -112,6 +113,15 @@ export function renderOverviewSection(host: StrategyEditorHost): TemplateResult 
       )}
       <div class="description">${localize('editor.dense_section_placement_desc')}</div>
 
+      <div class="form-row">
+        <label for="overview-max-columns" style="min-width: 140px;">${localize('editor.overview_max_columns')}</label>
+        <input type="number" id="overview-max-columns" min="1" max=${MAX_OVERVIEW_MAX_COLUMNS} step="1"
+          .value=${String(overviewMaxColumns(host._config))}
+          style="width: 70px;"
+          @change=${(e: Event) => overviewMaxColumnsChanged(host, e)} />
+      </div>
+      <div class="description">${localize('editor.overview_max_columns_desc')}</div>
+
       ${host._renderCheckbox('show-person-badges', localize('editor.show_person_badges'), showPersonBadges, (checked) =>
         host._toggleChanged('show_person_badges', checked, true)
       )}
@@ -145,6 +155,16 @@ function checkSearchCardDependencies(): boolean {
   const hasSearchCard = customElements.get('search-card') !== undefined;
   const hasCardTools = customElements.get('card-tools') !== undefined;
   return hasSearchCard && hasCardTools;
+}
+
+function overviewMaxColumnsChanged(host: StrategyEditorHost, e: Event): void {
+  const value = parseInt((e.target as HTMLInputElement).value, 10);
+  if (isNaN(value) || value < 1 || value > MAX_OVERVIEW_MAX_COLUMNS) return;
+  const newConfig: Simon42StrategyConfig = { ...host._config, overview_max_columns: value };
+  // The default keeps the config clean (no key = existing behaviour)
+  if (value === DEFAULT_OVERVIEW_MAX_COLUMNS) delete newConfig.overview_max_columns;
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
 }
 
 function searchCardVariantChanged(host: StrategyEditorHost, variant: 'custom' | 'tip'): void {
