@@ -298,6 +298,8 @@
     "lights_sort_by_name_desc": "Sortiert Lichter nach Namen statt nach letzter Änderung — in der Lichter-Ansicht, in Raum-Ansichten und in verschachtelten Gruppen.",
     "nested_light_groups": "Verschachtelte Lichtgruppen anzeigen",
     "nested_light_groups_desc": "Zeigt Lichtgruppen als aufklappbare Container mit den enthaltenen Lampen darunter an. Standardmäßig deaktiviert, damit das bisherige flache Verhalten unverändert bleibt.",
+    "nested_light_groups_collapsed_in_rooms": "Verschachtelte Lichtgruppen auch in Raum-Ansichten eingeklappt starten",
+    "nested_light_groups_collapsed_in_rooms_desc": "Raum-Ansichten zeigen Lichtgruppen beim Öffnen sonst aufgeklappt. Mit dieser Option starten sie dort eingeklappt, wie in der Lichter-Ansicht. Auf- und Zuklappen wird nicht gespeichert; nach dem Neuladen gilt wieder der Startzustand.",
     "show_covers_summary": "Rollo-Zusammenfassung anzeigen",
     "show_covers_view": "Rollo-Ansicht immer bereitstellen",
     "show_covers_view_desc": "Erzeugt die Rollo-Unterseite (/covers) auch dann, wenn die Rollo-Zusammenfassung ausgeblendet ist — z.B. für Badges oder Links, die direkt auf die Seite zeigen.",

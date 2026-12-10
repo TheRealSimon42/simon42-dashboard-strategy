@@ -668,6 +668,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `group_lights_by_floors` | boolean | `false` | — | Lichter nach Etagen gruppieren |
 | `group_lights_by_areas` | boolean | `false` | v1.4.0 | Lichter nach Bereichen gruppieren |
 | `nested_light_groups` | boolean | `false` | v1.3.5 | Verschachtelte Lichtgruppen aufklappbar rendern |
+| `nested_light_groups_collapsed_in_rooms` | boolean | `false` | v1.6.0 | Verschachtelte Lichtgruppen auch in Raum-Views eingeklappt starten (wie in der Lichter-View). Wirkt nur mit `nested_light_groups`; der Auf-/Zuklapp-Zustand wird nicht gespeichert |
 | `lights_sort_by` | `last_changed` \| `name` | `last_changed` | v1.4.0 | Lichter alphabetisch statt nach letzter Änderung sortieren |
 | `group_covers_by_floors` | boolean | `false` | v1.4.0 | Rollos nach Etagen gruppieren |
 | `group_covers_by_areas` | boolean | `false` | v1.4.0 | Rollos nach Bereichen gruppieren |
