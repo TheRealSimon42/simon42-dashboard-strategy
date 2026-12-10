@@ -37,4 +37,28 @@ describe('createAgendaSection', () => {
       entities: ['calendar.work', 'calendar.family'],
     });
   });
+
+  it('shows every visible calendar when the key is absent (existing configs)', () => {
+    const hass = makeHass({
+      entities: [{ entity_id: 'calendar.work' }, { entity_id: 'calendar.family' }],
+    });
+    Registry.initialize(hass, {});
+
+    const section = createAgendaSection(hass, true, undefined);
+
+    expect(section?.cards?.at(-1)).toMatchObject({
+      type: 'calendar',
+      entities: ['calendar.work', 'calendar.family'],
+    });
+  });
+
+  it('never passes a no_dboard calendar to the card, even when selected', () => {
+    const hass = makeHass({
+      entities: [{ entity_id: 'calendar.work' }, { entity_id: 'calendar.holidays', labels: ['no_dboard'] }],
+    });
+    Registry.initialize(hass, {});
+
+    expect(createAgendaSection(hass, true, undefined)?.cards?.at(-1)).toMatchObject({ entities: ['calendar.work'] });
+    expect(createAgendaSection(hass, true, ['calendar.holidays'])).toBeNull();
+  });
 });

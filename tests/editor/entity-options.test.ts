@@ -6,9 +6,10 @@
 // "with area" filter and area grouping keep working.
 // ============================================================================
 
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 
 import { getAllEntitiesForSelect, getCalendarEntities } from '../../src/editor/entity-options';
+import { Registry } from '../../src/Registry';
 import { makeHass } from '../fixtures/hass';
 
 describe('getAllEntitiesForSelect', () => {
@@ -33,6 +34,10 @@ describe('getAllEntitiesForSelect', () => {
 });
 
 describe('getCalendarEntities', () => {
+  beforeEach(() => {
+    Registry.resetForTesting();
+  });
+
   it('returns calendar state entities with friendly names, sorted by name', () => {
     const hass = makeHass({
       entities: [
@@ -42,10 +47,29 @@ describe('getCalendarEntities', () => {
       ],
     });
 
-    expect(getCalendarEntities(hass)).toEqual([
+    expect(getCalendarEntities(hass, {})).toEqual([
       { entity_id: 'calendar.family', name: 'Family' },
       { entity_id: 'calendar.work', name: 'Work' },
     ]);
-    expect(getCalendarEntities(null)).toEqual([]);
+    expect(getCalendarEntities(null, {})).toEqual([]);
+  });
+
+  // The editor must offer exactly the calendars the agenda can show (#502):
+  // AgendaSection only uses Registry-visible calendars, so a calendar with the
+  // no_dboard label, a hidden one or one hidden via areas_options would be a
+  // checkbox without any effect.
+  it('leaves out calendars the agenda never shows (no_dboard, hidden, areas_options)', () => {
+    const hass = makeHass({
+      areas: [{ area_id: 'office', name: 'Office' }],
+      entities: [
+        { entity_id: 'calendar.family', attributes: { friendly_name: 'Family' } },
+        { entity_id: 'calendar.holidays', labels: ['no_dboard'], attributes: { friendly_name: 'Holidays' } },
+        { entity_id: 'calendar.birthdays', hidden: true, attributes: { friendly_name: 'Birthdays' } },
+        { entity_id: 'calendar.office', area_id: 'office', attributes: { friendly_name: 'Office' } },
+      ],
+    });
+    const config = { areas_options: { office: { groups_options: { calendar: { hidden: ['calendar.office'] } } } } };
+
+    expect(getCalendarEntities(hass, config).map((o) => o.entity_id)).toEqual(['calendar.family']);
   });
 });

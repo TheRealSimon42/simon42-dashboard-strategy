@@ -76,7 +76,12 @@ function setWeatherPresentation(host: StrategyEditorHost, presentation: WeatherP
   host._fireConfigChanged(newConfig);
 }
 
-function agendaCalendarsChanged(
+/**
+ * Toggle one agenda calendar. All calendars selected = key removed, so the
+ * default stays "all" and calendars added later show up automatically.
+ * Exported for tests.
+ */
+export function agendaCalendarsChanged(
   host: StrategyEditorHost,
   entityId: string,
   checked: boolean,
@@ -125,7 +130,7 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
   const powerBadgeEntity = host._config.power_badge_entity || '';
   const powerSensorEntities = getPowerSensorEntities(host._hass);
   const hideCompletedTodos = host._config.hide_completed_todos === true;
-  const calendarEntities = getCalendarEntities(host._hass);
+  const calendarEntities = getCalendarEntities(host._hass, host._config);
   const availableCalendarIds = calendarEntities.map((entity) => entity.entity_id);
   const configuredCalendarIds = host._config.agenda_calendar_entities;
   const selectedCalendarIds =
