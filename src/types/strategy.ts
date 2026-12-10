@@ -395,6 +395,7 @@ export interface GroupOptions {
   additional?: string[]; // Extra entities to include (used by badges group)
   names_visible?: string[]; // Override show_name to true (used by badges group)
   names_hidden?: string[]; // Override show_name to false (used by badges group)
+  selected?: string[]; // Auto-detected sensors explicitly ticked in the editor (badges group, #534)
   [key: string]: unknown;
 }
 

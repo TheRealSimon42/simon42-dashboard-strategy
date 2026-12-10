@@ -14,6 +14,8 @@ import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
+// Registers custom:simon42-stacked-section (emitted by buildAreaCustomSections).
+import '../sections/StackedSection';
 import { Registry } from '../Registry';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
 import { localize } from '../utils/localize';
@@ -561,10 +563,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     ];
     // Default: one badge per sensor type. When the user explicitly
     // curated a type in the editor (badges.hidden touches it), all
-    // still-selected sensors of that type render (#396).
+    // still-selected sensors of that type render (#396); sensors ticked
+    // in the editor (badges.selected) render as well (#534).
     const hiddenBadgeSet = new Set<string>(badgeOpts?.hidden ?? []);
+    const selectedBadgeSet = new Set<string>(badgeOpts?.selected ?? []);
     for (const [entities, colorKey] of singleTypes) {
-      for (const entityId of selectBadgeEntitiesOfType(entities, hiddenBadgeSet)) {
+      for (const entityId of selectBadgeEntitiesOfType(entities, hiddenBadgeSet, selectedBadgeSet)) {
         addCandidate(entityId, colorKey);
       }
     }

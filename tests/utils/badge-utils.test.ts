@@ -18,6 +18,7 @@ import {
   isRadonSensor,
   isWindowContactDeviceClass,
   selectBadgeEntitiesOfType,
+  singleBadgeTypeOf,
   type BadgeCandidate,
 } from '../../src/utils/badge-utils';
 import { makeHass } from '../fixtures/hass';
@@ -192,6 +193,56 @@ describe('selectBadgeEntitiesOfType', () => {
 
   it('returns empty for an empty type', () => {
     expect(selectBadgeEntitiesOfType([], new Set(['sensor.lux_1']))).toEqual([]);
+  });
+});
+
+// ============================================================================
+// Explicit editor selection (#534) — badges.selected renders sensors beyond
+// the first one, but badges.hidden still wins.
+// ============================================================================
+
+describe('selectBadgeEntitiesOfType — badges.selected (#534)', () => {
+  const presence = ['binary_sensor.presence_1', 'binary_sensor.presence_2', 'binary_sensor.presence_3'];
+
+  it('renders every selected sensor next to the first one', () => {
+    expect(selectBadgeEntitiesOfType(presence, new Set(), new Set(['binary_sensor.presence_3']))).toEqual([
+      'binary_sensor.presence_1',
+      'binary_sensor.presence_3',
+    ]);
+  });
+
+  it('renders all sensors when all are selected', () => {
+    expect(selectBadgeEntitiesOfType(presence, new Set(), new Set(presence))).toEqual(presence);
+  });
+
+  it('lets badges.hidden win over badges.selected', () => {
+    const hidden = new Set(['binary_sensor.presence_2']);
+    expect(selectBadgeEntitiesOfType(presence, hidden, new Set(['binary_sensor.presence_2']))).toEqual([
+      'binary_sensor.presence_1',
+      'binary_sensor.presence_3',
+    ]);
+  });
+});
+
+describe('singleBadgeTypeOf', () => {
+  it('puts presence and occupancy sensors into one bucket, like the room view', () => {
+    expect(singleBadgeTypeOf('binary_sensor', 'presence', undefined, 'binary_sensor.a')).toBe('occupancy');
+    expect(singleBadgeTypeOf('binary_sensor', 'occupancy', undefined, 'binary_sensor.b')).toBe('occupancy');
+    expect(singleBadgeTypeOf('binary_sensor', 'motion', undefined, 'binary_sensor.c')).toBe('motion');
+  });
+
+  it('treats contacts as independent badges', () => {
+    expect(singleBadgeTypeOf('binary_sensor', 'door', undefined, 'binary_sensor.door')).toBeUndefined();
+    expect(singleBadgeTypeOf('binary_sensor', 'window', undefined, 'binary_sensor.window')).toBeUndefined();
+    expect(singleBadgeTypeOf('binary_sensor', 'garage_door', undefined, 'binary_sensor.garage')).toBeUndefined();
+  });
+
+  it('classifies sensors in the room view order', () => {
+    expect(singleBadgeTypeOf('sensor', 'illuminance', 'lx', 'sensor.lux')).toBe('illuminance');
+    expect(singleBadgeTypeOf('sensor', 'moisture', '%', 'sensor.soil')).toBe('soil_moisture');
+    expect(singleBadgeTypeOf('sensor', undefined, 'g/m³', 'sensor.abs_humidity')).toBe('absolute_humidity');
+    expect(singleBadgeTypeOf('sensor', 'battery', '%', 'sensor.remote_battery')).toBe('battery');
+    expect(singleBadgeTypeOf('sensor', undefined, 'Bq/m³', 'sensor.airq_radon')).toBe('radon');
   });
 });
 
