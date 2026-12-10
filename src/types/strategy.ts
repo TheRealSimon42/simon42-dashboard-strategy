@@ -157,6 +157,9 @@ export interface Simon42StrategyConfig {
   // group_lights_by_floors is also on). Gives bare light names their area
   // context like the security view (#406)
   nested_light_groups?: boolean; // default: false
+  nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
+  // nested light groups collapsed in room views too (the lights view already
+  // starts them collapsed). Only matters with nested_light_groups (#544)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
