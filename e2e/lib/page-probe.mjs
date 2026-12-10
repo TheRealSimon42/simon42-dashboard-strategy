@@ -115,3 +115,22 @@ export function collectBadgeConfigs() {
   walk(document);
   return configs;
 }
+
+// Runs INSIDE the browser page. Entity IDs nested under one light group of the lights card (group-block of the
+// LightsGroupCard, only rendered with nested_light_groups), in DOM order; null when the group has no block.
+export function collectLightGroupMembers(groupEntityId) {
+  function find(root) {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.classList.contains('group-block') && element.dataset.entityId === groupEntityId) {
+        const children = element.querySelector(':scope > .group-children');
+        return children ? [...children.children].map((child) => child.dataset.entityId).filter(Boolean) : [];
+      }
+      if (element.shadowRoot) {
+        const found = find(element.shadowRoot);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  return find(document);
+}

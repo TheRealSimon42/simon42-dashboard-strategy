@@ -309,6 +309,8 @@ strategy:
 
 **Reihenfolge der Raum-Blöcke** *(ab v1.4.0)* — Die automatisch erzeugten Blöcke einer Raum-Ansicht (Kameras, Lichter, Schlösser, Klima, Rollos, Medien, Szenen, Sonstiges, …) lassen sich pro Raum per Drag & Drop sortieren: im Editor beim jeweiligen Bereich unter „Reihenfolge der Raum-Blöcke". In der Config landet das als `areas_options.{bereich}.stacks_order`. Nicht vorhandene Blöcke werden als inaktive Chips angezeigt; `room_pins_first` wird weiterhin berücksichtigt, solange keine eigene Reihenfolge gesetzt ist.
 
+**Schalter & Steckdosen nur anzeigen** *(ab v1.6.0)* — `switches_read_only_in_rooms: true` (Editor: Bereiche → „Schalter & Steckdosen in Raum-Ansichten nicht schaltbar“) lässt Schalter und smarte Steckdosen in den Raum-Ansichten nur ihren Status zeigen: Tippen, auch aufs Icon, und Halten schalten nichts und öffnen keinen Detail-Dialog. Gedacht gegen versehentliches Ausschalten von NAS, Kühlschrank & Co. am Wandtablet. Das ist reine Anzeige, kein Zugriffsschutz: Über die Suche, andere Ansichten oder die Einstellungen lässt sich das Gerät weiterhin schalten. Standard aus, also alles wie bisher.
+
 **USV-Block** *(ab v1.4.0, opt-in)* — `show_ups_in_rooms` zeigt pro erkannter USV einen eigenen Block mit Akku-Gauge (Schwellwerte folgen den Batterie-Einstellungen) und den zugehörigen Sensoren. Die Erkennung ist bewusst konservativ: dedizierte USV-Integrationen (NUT, apcupsd) oder Geräte mit „USV"/„UPS" im Namen. Einzelne Sensoren lassen sich über die USV-Gruppe im Bereichs-Editor ausblenden.
 
 **Energie-Block** *(ab v1.4.0, opt-in)* — `show_energy_in_rooms` zeigt die Leistungs-, Energie-, Wasser- und Gas-Sensoren eines Bereichs als eigenen Block in der Raum-Ansicht.
@@ -375,6 +377,19 @@ content: "Willkommen zuhause!"
 <p align="center">
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Eigene-Karten-hinzufugen.gif" alt="Eigene Karten hinzufügen" width="800" />
 </p>
+
+**Position in der Ziel-Section** *(ab v1.6.0)* — Karten, die per `target_section` in einer eingebauten Section landen, stehen standardmäßig unter deren Inhalt. Mit `position: top` stehen sie stattdessen am Anfang der Section direkt unter der Überschrift; in der Übersichts-Section nach Uhr, Haus-Modus und Suche, **vor** den Zusammenfassungen. Im Editor als Auswahl „Position“ unter „Zeige in“. Ohne `position` (oder mit `bottom`) bleibt alles wie bisher. Für die Section „Eigene Karten“ und eigene Sections gilt die Reihenfolge der Einträge.
+
+```yaml
+strategy:
+  type: custom:simon42-dashboard
+  custom_cards:
+    - target_section: overview
+      position: top        # vor den Zusammenfassungen statt darunter
+      parsed_config:
+        type: markdown
+        content: "Status-Überblick"
+```
 
 #### Eigene Sections *(ab v1.4.0)*
 
@@ -491,10 +506,11 @@ sections:
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Custom-View-hinzufugen.gif" alt="Custom View hinzufügen" width="800" />
 </p>
 
-**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel, Pfad und Icon werden automatisch vorbefüllt und bleiben anpassbar.
+**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel und Pfad werden automatisch vorbefüllt und bleiben anpassbar.
 
 Zu wissen:
 - Dashboards, die selbst von einer Strategy generiert werden (auch dieses), können nicht referenziert werden — sie haben keine gespeicherten Views.
+- **Icon** *(ab v1.6.0)* — Bleibt das Icon-Feld leer, übernimmt die View live das Icon der referenzierten View; hat die keins, das Sidebar-Icon des Quell-Dashboards (das Standard-Dashboard „Übersicht“ hat keins). Erst wenn beide fehlen, gilt wie bisher `mdi:link-variant`. Ein eigenes Icon hat immer Vorrang. Der Editor füllt das Icon deshalb nicht mehr vor, sondern zeigt das übernommene als Platzhalter.
 - Wird die referenzierte View oder das Quell-Dashboard gelöscht, zeigt die View eine verständliche Fehlerkarte statt eines Fehlers — die Referenz lässt sich dann im Editor korrigieren.
 - Die Sichtbarkeit der referenzierten View folgt dem Simon42-Dashboard: Wer dieses Dashboard sehen darf, sieht auch die referenzierte View — unabhängig von der Sichtbarkeit des Quell-Dashboards.
 
@@ -648,6 +664,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_locks_in_rooms` | boolean | `false` | — | Schlösser in Raum-Views |
 | `show_cover_controls_in_rooms` | boolean | `true` | v1.4.0 | Hoch/Stopp/Runter-Sammel-Buttons an den Rollo- und Vorhang-Überschriften in Raum-Views (Fenster/Türen/Garagentore ausgenommen) |
 | `show_switches_section_in_rooms` | boolean | `false` | v1.4.0 | Schalter & smarte Steckdosen als eigener Abschnitt „Schalter & Steckdosen“ statt unter „Sonstiges“ |
+| `switches_read_only_in_rooms` | boolean | `false` | v1.6.0 | Schalter & smarte Steckdosen in den Raum-Ansichten nur anzeigen: Status bleibt sichtbar, Tippen (auch aufs Icon) und Halten tun nichts und öffnen keinen Detail-Dialog (`tap_action`/`icon_tap_action`/`hold_action: none`). Reine Anzeige, kein Zugriffsschutz — über Suche, andere Ansichten oder Einstellungen bleibt das Gerät schaltbar. Gilt unter „Sonstiges“ und im eigenen Abschnitt |
 | `show_automations_in_rooms` | boolean | `false` | — | Automationen in Raum-Views |
 | `show_scripts_in_rooms` | boolean | `false` | — | Skripte in Raum-Views |
 | `show_cameras_in_rooms` | boolean | `true` | v1.4.0 | Kamera-Streams in Raum-Views |
@@ -679,7 +696,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
-| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet |
+| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet. Ab v1.6.0 setzt `position: top` die Karte an den Anfang einer eingebauten Section (Übersicht: vor die Zusammenfassungen); Standard `bottom` wie bisher |
 | `custom_cards_heading` | string | `"Eigene Karten"` | — | Überschrift der Custom Cards Section |
 | `custom_cards_icon` | string | `"mdi:cards"` | — | Icon der Custom Cards Section |
 | `custom_sections` | object[] | `[]` | v1.4.0 | Eigene Section-Blöcke auf der Übersicht (Key + kompletter Section-Code als YAML — siehe oben) |

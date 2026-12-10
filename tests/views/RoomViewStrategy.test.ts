@@ -115,3 +115,48 @@ describe('room pins — state display (#452)', () => {
     expect(tiles.get('scene.goodnight')?.name).toBe('Goodnight');
   });
 });
+
+// switches_read_only_in_rooms (#542): switch/plug tiles in room views show
+// their state but neither tap, icon tap nor hold switches anything. Off
+// (default) the tiles stay exactly as before — HA's tile defaults apply.
+describe('room switches — read only (#542)', () => {
+  function switchSpec(): HassFixtureSpec {
+    return {
+      areas: [AREA],
+      entities: [{ entity_id: 'switch.nas', area_id: 'wohnzimmer', state: 'on', attributes: { friendly_name: 'NAS' } }],
+    };
+  }
+
+  async function switchTile(extraConfig: Record<string, unknown>): Promise<LovelaceCardConfig | undefined> {
+    const spec = switchSpec();
+    const hass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(hass, extraConfig);
+    const view = await RoomStrategy.generate({ area: AREA, dashboardConfig: extraConfig }, hass);
+    const cards = (view.sections ?? []).flatMap((s) => s.cards ?? []);
+    return cards.find((c) => c.type === 'tile' && c.entity === 'switch.nas');
+  }
+
+  const NONE = { action: 'none' };
+
+  it.each([
+    ['under Misc', {}],
+    ['in the own switches section', { show_switches_section_in_rooms: true }],
+  ])('option on → tile without any action (%s)', async (_label, base) => {
+    const tile = await switchTile({ ...base, switches_read_only_in_rooms: true });
+    expect(tile).toMatchObject({ tap_action: NONE, icon_tap_action: NONE, hold_action: NONE });
+  });
+
+  it.each([
+    ['option missing', {}],
+    ['option off', { switches_read_only_in_rooms: false }],
+  ])('%s → tile unchanged', async (_label, config) => {
+    const tile = await switchTile(config);
+    expect(tile).toEqual({
+      type: 'tile',
+      entity: 'switch.nas',
+      name: 'NAS',
+      vertical: false,
+      state_content: 'last_changed',
+    });
+  });
+});

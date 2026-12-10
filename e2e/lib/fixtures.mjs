@@ -33,6 +33,9 @@ export const AREAS = [
       'lock.e2e_kitchen_door_lock',
       'binary_sensor.e2e_kitchen_window',
       'sensor.e2e_battery_low',
+      'light.e2e_zigbee_group',
+      'light.e2e_zigbee_spot_1',
+      'light.e2e_zigbee_spot_2',
     ],
   },
   {
@@ -44,6 +47,7 @@ export const AREAS = [
       'climate.ecobee',
       'binary_sensor.e2e_bedroom_window',
       'sensor.e2e_battery_medium',
+      'sensor.e2e_radon_airq',
     ],
   },
   {
@@ -54,11 +58,24 @@ export const AREAS = [
       'cover.office_blind',
       'sensor.e2e_battery_full',
       'sensor.outside_temperature',
+      'sensor.e2e_radon_eye',
+      'sensor.e2e_gas_meter',
+      'switch.decorative_lights',
     ],
   },
   { name: 'Guest room', floor: 'upstairs', entities: [] },
-  { name: 'Garage', floor: null, entities: ['cover.garage_door'] },
+  {
+    name: 'Garage',
+    floor: null,
+    entities: ['cover.garage_door', 'binary_sensor.e2e_garage_door_contact', 'sensor.e2e_garage_battery'],
+  },
 ];
+
+/**
+ * A device entity the user gave a name of their own (#540/#564). Since HA 2026.11 its friendly_name carries the device
+ * name in front ("Decorative Lights E2E Desk Lamp"); the tile must show the user's name alone.
+ */
+export const USER_NAMED_ENTITY = { entity: 'switch.decorative_lights', name: 'E2E Desk Lamp', area: 'office' };
 
 export const STRATEGY_CONFIG = {
   type: 'custom:simon42-dashboard',
@@ -100,6 +117,11 @@ export async function seedHomeAssistant(ws, settings, tokens) {
   } catch (error) {
     throw new Error(`${error.message}. Missing: ${missing.join(', ')} (check ha-config/configuration.yaml)`);
   }
+
+  await ws.call('config/entity_registry/update', {
+    entity_id: USER_NAMED_ENTITY.entity,
+    name: USER_NAMED_ENTITY.name,
+  });
 
   // Onboarding pre-creates a few default areas; start from a clean slate so the fixture is exact.
   for (const area of await ws.call('config/area_registry/list')) {
