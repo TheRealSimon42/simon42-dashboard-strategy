@@ -624,7 +624,11 @@ function entityIgnoreBlock(
     kind: 'entity',
     selected: ids.map((id) => ({ id, name: nameById.get(id) || id, detail: id })),
     search,
-    results: getFilteredEntities(host._hass, search).map((e) => ({ id: e.entity_id, name: e.name, detail: e.entity_id })),
+    results: getFilteredEntities(host._hass, search).map((e) => ({
+      id: e.entity_id,
+      name: e.name,
+      detail: e.entity_id,
+    })),
     onSearch,
     onAdd,
     onRemove,
@@ -657,6 +661,7 @@ function deviceIgnoreBlock(
     onRemove,
   });
 }
+
 function renderMaintenanceIgnoredEntities(host: StrategyEditorHost): TemplateResult {
   return entityIgnoreBlock(
     host,
@@ -686,6 +691,7 @@ function renderMaintenanceIgnoredDevices(host: StrategyEditorHost): TemplateResu
     (id) => removeMaintenanceIgnoredDevice(host, id)
   );
 }
+
 function addMaintenanceIgnoredEntity(host: StrategyEditorHost, entityId: string): void {
   const current = host._config.maintenance_ignored_entities || [];
   if (current.includes(entityId)) return;
@@ -971,6 +977,7 @@ function renderBatteryIgnoredDevices(host: StrategyEditorHost): TemplateResult {
     (id) => removeBatteryIgnoredDevice(host, id)
   );
 }
+
 function addBatteryIgnoredEntity(host: StrategyEditorHost, entityId: string): void {
   const current = host._config.battery_ignored_entities || [];
   if (current.includes(entityId)) return;
