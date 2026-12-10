@@ -200,27 +200,72 @@ export function applyBadgeGroupOptions(
 // -- Single-type badge selection --------------------------------------
 
 /**
+ * The single-type badge bucket a candidate falls into at runtime (one badge
+ * per bucket by default), or undefined for multi-badge types (window, door,
+ * garage door contacts render one badge each) and non-candidates.
+ *
+ * Mirrors the classification order of the room view's badge loop
+ * (RoomViewStrategy) so the editor groups sensors exactly like the runtime.
+ */
+export function singleBadgeTypeOf(
+  domain: string,
+  deviceClass: string | undefined,
+  unit: string | undefined,
+  entityId: string
+): string | undefined {
+  if (domain === 'sensor') {
+    if (entityId.includes('battery') || deviceClass === 'battery') return 'battery';
+    if (deviceClass === 'temperature' || unit === '°C' || unit === '°F') return undefined;
+    if (deviceClass === 'moisture') return 'soil_moisture';
+    if (deviceClass === 'humidity' || unit === '%') return undefined;
+    if (unit === 'g/m³') return 'absolute_humidity';
+    if (isRadonSensor(deviceClass, unit)) return 'radon';
+    if (deviceClass === 'pm1' || entityId.includes('pm_1') || /(^|_)pm1($|_)/.test(entityId)) return 'pm1';
+    if (deviceClass === 'pm25' || entityId.includes('pm_2_5') || entityId.includes('pm25')) return 'pm25';
+    if (deviceClass === 'pm10' || entityId.includes('pm_10') || entityId.includes('pm10')) return 'pm10';
+    if (deviceClass === 'carbon_dioxide' || entityId.includes('co2')) return 'co2';
+    if (deviceClass === 'volatile_organic_compounds' || entityId.includes('voc')) return 'voc';
+    if (deviceClass === 'illuminance' || unit === 'lx') return 'illuminance';
+    return undefined;
+  }
+  if (domain === 'binary_sensor') {
+    if (deviceClass === 'motion') return 'motion';
+    if (deviceClass === 'occupancy' || deviceClass === 'presence') return 'occupancy';
+    if (deviceClass === 'smoke' || deviceClass === 'gas' || deviceClass === 'heat') return deviceClass;
+  }
+  return undefined;
+}
+
+/**
  * Pick which auto-detected sensors of ONE badge type (e.g. illuminance)
  * become badges.
  *
- * Default — the user never touched the type in the editor (badges.hidden
- * contains none of its sensors): exactly the first detected sensor, so
- * areas with many sensors don't get badge spam.
+ * Default — the user never touched the type in the editor: exactly the
+ * first detected sensor, so areas with many sensors don't get badge spam.
  *
  * Curated — badges.hidden contains at least one sensor of the type: the
  * user's explicit editor selection wins, and EVERY still-selected sensor
  * of the type renders (#396). This also keeps a badge alive when the
  * user deselects the first-detected sensor but leaves another selected.
+ *
+ * Selected — sensors in badges.selected render as well (#534). The editor
+ * writes this list when the user ticks every sensor of a type: with nothing
+ * deselected, badges.hidden alone cannot express "all of them".
+ * badges.hidden always wins over badges.selected.
  */
-export function selectBadgeEntitiesOfType(entities: string[], hiddenBadges: ReadonlySet<string>): string[] {
+export function selectBadgeEntitiesOfType(
+  entities: string[],
+  hiddenBadges: ReadonlySet<string>,
+  selectedBadges: ReadonlySet<string> = new Set<string>()
+): string[] {
   const first = entities.at(0);
   if (first === undefined) return [];
   const curated = entities.some(function isDeselected(entityId) {
     return hiddenBadges.has(entityId);
   });
-  if (!curated) return [first];
-  return entities.filter(function isSelected(entityId) {
-    return !hiddenBadges.has(entityId);
+  return entities.filter(function isRendered(entityId) {
+    if (hiddenBadges.has(entityId)) return false;
+    return curated || entityId === first || selectedBadges.has(entityId);
   });
 }
 

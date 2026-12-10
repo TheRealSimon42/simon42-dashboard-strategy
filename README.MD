@@ -80,7 +80,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 - **Nicht verfügbare Entitäten ausblenden** — opt-in: Karten und Badges mit `unavailable`/`unknown` verschwinden dynamisch *(ab v1.4.0)*
 - **Eigene Karten** — Beliebige Karten via YAML auf der Übersicht einbinden, Ziel-Section frei wählbar
 - **Eigene Sections** — Komplette eigene Section-Blöcke auf der Übersicht deklarieren, frei positionierbar *(ab v1.4.0)*
-- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips)
+- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips), per Drag & Drop sortierbar
 - **Custom Views** — Eigene Dashboard-Views mit beliebigen Cards via YAML
 - **Reaktive Updates** — Echtzeit-Aktualisierung via LitElement Custom Cards
 - **Mehrsprachig** — Deutsch, Englisch, Russisch, Ungarisch und Polnisch, automatische Erkennung aus HA-Einstellungen, Fallback auf Englisch
@@ -297,6 +297,8 @@ strategy:
 
 **Fenster- & Türkontakte** — Fensterkontakte und Türkontakte erscheinen als Badges in den Raum-Views (standardmäßig an, per zwei getrennten Toggles im Editor abschaltbar). Generische Öffnungskontakte (`device_class: opening`) zählen dabei als Fensterkontakte *(ab v1.4.2)* — ausgenommen Relais-Geräte, die neben dem Kontakt einen Schalter haben (z.B. Shelly-/SONOFF-Relais mit Eingangskontakt): deren `opening`-Sensor spiegelt nur den Relais-Eingang und bleibt wie in der Sicherheits-Ansicht außen vor. Absolute Luftfeuchtigkeit (z.B. von der Thermal Comfort Integration, `g/m³`) wird automatisch als Badge erkannt.
 
+**Mehrere Sensoren eines Typs** *(ab v1.5.1)* — Hat ein Raum mehrere Sensoren desselben Typs (z.B. zwei Präsenzmelder oder zwei Helligkeitssensoren), zeigt die Raum-View standardmäßig nur den ersten als Badge, damit volle Räume übersichtlich bleiben. Im Strategy-Editor (Bereich → Badges) ist genau das angehakt, was angezeigt wird: Hakst du weitere Sensoren an, erscheinen sie zusätzlich als Badge.
+
 **Kameras in Räumen** *(ab v1.4.0)* — Kameras in den Raum-Views sind standardmäßig an und können per Toggle deaktiviert werden. Optional (`camera_live_toggle`) startet die Kamera-Karte als Standbild und wechselt erst per **Play/Stopp-Button** in den Live-Stream — das spart Bandbreite und Last auf Wandtablets; Kameras ohne Standbild-Unterstützung (z.B. Aqara) starten dabei automatisch im Live-Modus. Standardmäßig verhalten sich die Kameras wie gewohnt (automatisch aktualisierte Vorschau).
 
 **Reihenfolge der Raum-Blöcke** *(ab v1.4.0)* — Die automatisch erzeugten Blöcke einer Raum-Ansicht (Kameras, Lichter, Schlösser, Klima, Rollos, Medien, Szenen, Sonstiges, …) lassen sich pro Raum per Drag & Drop sortieren: im Editor beim jeweiligen Bereich unter „Reihenfolge der Raum-Blöcke". In der Config landet das als `areas_options.{bereich}.stacks_order`. Nicht vorhandene Blöcke werden als inaktive Chips angezeigt; `room_pins_first` wird weiterhin berücksichtigt, solange keine eigene Reihenfolge gesetzt ist.
@@ -397,6 +399,7 @@ Der `key` verhält sich wie eine eingebaute Section:
 #### Eigene Badges
 
 Beliebige Badges via YAML zum Header der Übersicht hinzufügen — sie erscheinen neben den Personen-Chips.
+Im Editor lassen sie sich über das Griff-Symbol per Drag & Drop in die gewünschte Reihenfolge ziehen.
 
 ```yaml
 # Beispiel: Sonnen-Badge
@@ -600,6 +603,8 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 |--------|-----|----------|------|-------------|
 | `hide_mobile_app_batteries` | boolean | `false` | — | Mobile-App-Batterien ausblenden |
 | `hide_battery_notes_entities` | boolean | `false` | v1.4.0 | Hilfs-Entitäten der Battery-Notes-Integration ausblenden |
+| `battery_ignored_entities` | string[] | `[]` | v1.6.0 | Sperrliste: Batterie-Entitäten, die weder in der Batterie-Übersicht/-Zusammenfassung noch bei den kritischen Batterien der Wartung auftauchen (Suchfeld im Editor) |
+| `battery_ignored_devices` | string[] | `[]` | v1.6.0 | Wie `battery_ignored_entities`, aber für ganze Geräte inkl. ihrer Untergeräte (Geräte-IDs; Suchfeld im Editor) |
 | `battery_critical_threshold` | number | `20` | — | Schwellwert für kritische Batterien (%) |
 | `battery_low_threshold` | number | `50` | — | Schwellwert für niedrige Batterien (%) |
 | `show_area_in_battery_view` | boolean | `false` | v1.4.0 | Bereichsnamen in der Batterie-View anzeigen |
