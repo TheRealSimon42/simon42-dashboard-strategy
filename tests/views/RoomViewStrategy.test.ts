@@ -47,10 +47,13 @@ function roomSpec(): HassFixtureSpec {
   };
 }
 
-async function roomBadgeEntities(hass: HomeAssistant): Promise<string[]> {
+async function roomBadgeEntities(hass: HomeAssistant, groupsOptions: Record<string, unknown> = {}): Promise<string[]> {
   const strategy = defined.get('ll-strategy-simon42-view-room');
   if (!strategy) throw new Error('room view strategy not registered');
-  const view = await strategy.generate({ area: { area_id: 'flur', name: 'Flur' }, dashboardConfig: {} }, hass);
+  const view = await strategy.generate(
+    { area: { area_id: 'flur', name: 'Flur' }, dashboardConfig: {}, groups_options: groupsOptions },
+    hass
+  );
   return (view.badges ?? []).map(function badgeEntity(badge) {
     return String((badge as { entity?: string }).entity);
   });
@@ -64,5 +67,47 @@ describe('room view — no_security label', () => {
   it('keeps the door badge of an entity labeled no_security', async () => {
     const badges = await roomBadgeEntities(makeHass(roomSpec()));
     expect(badges).toContain('binary_sensor.kinderzimmertuer');
+  });
+});
+
+// Two presence sensors in one room (#534). Without an editor selection the
+// room keeps exactly one presence badge (#396, no badge spam). Once both are
+// selected in the editor (badges.selected), both render.
+function presenceSpec(): HassFixtureSpec {
+  return {
+    areas: [{ area_id: 'flur', name: 'Flur' }],
+    entities: [
+      {
+        entity_id: 'binary_sensor.presenz_eg_flur_anwesenheit',
+        area_id: 'flur',
+        state: 'on',
+        attributes: { device_class: 'presence' },
+      },
+      {
+        entity_id: 'binary_sensor.presenz_eg_flur_2_anwesenheit',
+        area_id: 'flur',
+        state: 'off',
+        attributes: { device_class: 'presence' },
+      },
+    ],
+  };
+}
+
+describe('room view — several presence sensors (#534)', () => {
+  it('renders every presence sensor selected in the editor', async () => {
+    const badges = await roomBadgeEntities(makeHass(presenceSpec()), {
+      badges: {
+        selected: ['binary_sensor.presenz_eg_flur_anwesenheit', 'binary_sensor.presenz_eg_flur_2_anwesenheit'],
+      },
+    });
+    expect(badges).toEqual([
+      'binary_sensor.presenz_eg_flur_anwesenheit',
+      'binary_sensor.presenz_eg_flur_2_anwesenheit',
+    ]);
+  });
+
+  it('keeps one presence badge without an editor selection (#396)', async () => {
+    const badges = await roomBadgeEntities(makeHass(presenceSpec()));
+    expect(badges).toEqual(['binary_sensor.presenz_eg_flur_anwesenheit']);
   });
 });
