@@ -171,6 +171,11 @@ export interface Simon42StrategyConfig {
   nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
   // nested light groups collapsed in room views too (the lights view already
   // starts them collapsed). Only matters with nested_light_groups (#544)
+  light_group_scene_chips_in_rooms?: boolean; // default: false (opt-in, #503 —
+  // a light group's scenes as chips directly underneath it, in room views
+  // only. Works with and without nested_light_groups. Only groups that can
+  // render colour temperature get them; a dimmable-only group would show
+  // every scene identically, so it gets none)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
@@ -281,12 +286,8 @@ export interface Simon42StrategyConfig {
   show_cameras_in_rooms?: boolean; // default: true
   show_cover_controls_in_rooms?: boolean; // default: true (opt-out — batch open/stop/close badges on room cover headings, #413; window/door/gate/garage sections never get them)
   show_scenes_section_in_rooms?: boolean; // default: true (opt-out — the room's
-  // flat "Scenes" tile block. Turn it off when show_scene_chips already puts
-  // every scene next to the light group it belongs to)
-  show_scene_chips?: boolean; // default: false (opt-in — a light group's scenes
-  // as chips directly underneath it, in room views only. Only groups that can
-  // render colour temperature get them; a dimmable-only group would show every
-  // scene identically, so it gets none)
+  // flat "Scenes" tile block. Turn it off when light_group_scene_chips_in_rooms
+  // already puts every scene next to the light group it belongs to, #503)
   camera_live_toggle?: boolean; // default: false — wrapper card with play/stop button instead of the classic picture cards
   show_window_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide window contact badges)
   show_door_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide door contact badges)

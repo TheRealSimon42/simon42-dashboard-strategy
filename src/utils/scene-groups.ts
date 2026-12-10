@@ -76,11 +76,14 @@ export function supportsColorTemperature(hass: HomeAssistant, lightId: string): 
 
 /**
  * Members of a light group. A plain light is its own single member, so
- * callers can treat both uniformly.
+ * callers can treat both uniformly. HA light groups list their members in
+ * `entity_id`; integration groups such as Zigbee2MQTT groups use
+ * `group_entities` (same rule as the nested-groups hierarchy, #547).
  */
 export function lightGroupMembers(hass: HomeAssistant, lightId: string): string[] {
   const attributes = stateFor(hass, lightId)?.attributes as Record<string, unknown> | undefined;
-  const members = stringListFor(attributes, 'entity_id');
+  let members = stringListFor(attributes, 'entity_id');
+  if (members.length === 0) members = stringListFor(attributes, 'group_entities');
   return members.length > 0 ? members : [lightId];
 }
 
@@ -116,13 +119,18 @@ function sceneBelongsToGroup(
 export function scenesForLightGroup(hass: HomeAssistant, lightId: string, sceneIds: string[]): string[] {
   if (!supportsColorTemperature(hass, lightId)) return [];
 
-  const members = new Set(lightGroupMembers(hass, lightId));
+  // The group itself counts as a member: a scene that sets the group entity
+  // (instead of its bulbs) belongs to that group as well.
+  const members = new Set([lightId, ...lightGroupMembers(hass, lightId)]);
   const groupAttributes = stateFor(hass, lightId)?.attributes as Record<string, unknown> | undefined;
   const groupName = stringFor(groupAttributes, 'friendly_name');
 
+  // Labels resolved once per scene, not twice per comparison
   return sceneIds
     .filter((sceneId) => sceneBelongsToGroup(hass, sceneId, members, groupName))
-    .sort((a, b) => sceneLabel(hass, a, lightId).localeCompare(sceneLabel(hass, b, lightId)));
+    .map((sceneId) => ({ sceneId, label: sceneLabel(hass, sceneId, lightId) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((entry) => entry.sceneId);
 }
 
 /**

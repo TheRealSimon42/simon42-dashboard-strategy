@@ -82,9 +82,7 @@ describe('lightGroupMembers', () => {
   });
 
   it('treats a plain light as its own member', () => {
-    expect(lightGroupMembers(hass, 'light.color_temperature_light_1')).toEqual([
-      'light.color_temperature_light_1',
-    ]);
+    expect(lightGroupMembers(hass, 'light.color_temperature_light_1')).toEqual(['light.color_temperature_light_1']);
   });
 });
 
@@ -133,6 +131,40 @@ describe('scenesForLightGroup', () => {
     expect(scenesForLightGroup(native, 'light.buro', ['scene.abendlicht', 'scene.ganzes_haus'])).toEqual([
       'scene.abendlicht',
     ]);
+  });
+
+  it('matches a scene that sets the group entity itself', () => {
+    const groupScene = makeHass({
+      entities: [
+        {
+          entity_id: 'light.buro',
+          attributes: { friendly_name: 'Büro', entity_id: ['light.desk'], supported_color_modes: ['color_temp'] },
+        },
+        { entity_id: 'scene.buro_lesen', attributes: { friendly_name: 'Büro Lesen', entity_id: ['light.buro'] } },
+      ],
+    });
+    expect(scenesForLightGroup(groupScene, 'light.buro', ['scene.buro_lesen'])).toEqual(['scene.buro_lesen']);
+  });
+
+  it('reads the members of integration groups from group_entities (Zigbee2MQTT)', () => {
+    const z2m = makeHass({
+      entities: [
+        {
+          entity_id: 'light.flur_gruppe',
+          attributes: {
+            friendly_name: 'Flur',
+            group_entities: ['light.flur_1', 'light.flur_2'],
+            supported_color_modes: ['color_temp'],
+          },
+        },
+        {
+          entity_id: 'scene.flur_abend',
+          attributes: { friendly_name: 'Flur Abend', entity_id: ['light.flur_1', 'light.flur_2'] },
+        },
+      ],
+    });
+    expect(lightGroupMembers(z2m, 'light.flur_gruppe')).toEqual(['light.flur_1', 'light.flur_2']);
+    expect(scenesForLightGroup(z2m, 'light.flur_gruppe', ['scene.flur_abend'])).toEqual(['scene.flur_abend']);
   });
 
   it('offers nothing when the candidate pool leaves the group out', () => {
