@@ -193,6 +193,14 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
           (checked) => host._toggleChanged('group_covers_by_state', checked, true)
         )}
         <div class="description">${localize('editor.group_covers_by_state_desc')}</div>
+
+        ${host._renderCheckbox(
+          'nested-cover-groups',
+          localize('editor.nested_cover_groups'),
+          host._config.nested_cover_groups === true,
+          (checked) => host._toggleChanged('nested_cover_groups', checked, false)
+        )}
+        <div class="description">${localize('editor.nested_cover_groups_desc')}</div>
       </div>
 
       ${host._renderCheckbox(

@@ -159,6 +159,9 @@ export interface Simon42StrategyConfig {
   group_covers_by_state?: boolean; // default: true — false lists every cover of a
   // category (covers, awnings, windows) in one combined group card instead of
   // open / partially open / closed (#444); floor and area grouping still apply
+  nested_cover_groups?: boolean; // default: false — covers view only: cover
+  // groups (entity_id / group_entities attribute) as expandable blocks with
+  // their members nested inside, like nested_light_groups (#536)
   show_clock_card?: boolean; // default: true
   clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true

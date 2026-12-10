@@ -322,6 +322,8 @@
     "group_covers_by_areas_desc": "Gruppiert die Rollos in der Rollos-Ansicht nach Bereichen. Jeder Bereich erhält eine eigene Überschrift (unter der Etage, wenn „Rollos nach Etagen gruppieren“ ebenfalls aktiv ist), sodass nackte Rollonamen wie „Fenster“ ihren Raumbezug erhalten. Behält die Offen/Geschlossen-Unterteilung und die Batch-Buttons; gilt für die Hauptgruppe sowie Markisen und Fenster.",
     "group_covers_by_state": "Rollos nach offen und geschlossen gruppieren",
     "group_covers_by_state_desc": "Teilt die Rollo-Ansicht in offene und geschlossene (und auf Wunsch teiloffene) Rollos. Ausgeschaltet stehen alle Rollos einer Art in einer gemeinsamen Liste mit Sammel-Buttons zum Öffnen und Schließen; die Gruppierung nach Etagen und Bereichen bleibt, „Teiloffene Rollos separat anzeigen“ hat dann keine Wirkung. Markisen und Fenster bekommen je eine eigene Liste.",
+    "nested_cover_groups": "Verschachtelte Rollo-Gruppen anzeigen",
+    "nested_cover_groups_desc": "Zeigt Rollo-Gruppen als aufklappbare Container mit den enthaltenen Rollos darunter, statt Gruppe und Mitglieder nebeneinander. Startet eingeklappt. Gilt für die Rollo-Ansicht.",
     "hide_completed_todos": "Erledigte To-do-Einträge ausblenden",
     "hide_completed_todos_desc": "Blendet den Abschnitt mit erledigten Einträgen in den generierten To-do-Karten aus.",
     "show_security_summary": "Sicherheits-Zusammenfassung anzeigen",

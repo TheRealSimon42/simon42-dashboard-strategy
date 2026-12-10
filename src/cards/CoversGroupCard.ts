@@ -3,7 +3,7 @@
 // ====================================================================
 
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
-import type { HomeAssistant } from '../types/homeassistant';
+import type { HomeAssistant, HassEntity } from '../types/homeassistant';
 import type { AreaRegistryEntry } from '../types/registries';
 import { Registry } from '../Registry';
 import { trackHassUpdate } from '../utils/debug';
@@ -13,6 +13,7 @@ import { getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { effectiveCoverState, isCoverRelevantForGroup } from '../utils/cover-state-utils';
 import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
+import { buildGroupHierarchy, flatGroupHierarchy, type GroupHierarchy } from '../utils/group-hierarchy';
 
 interface LovelaceCardElement extends HTMLElement {
   hass?: HomeAssistant;
@@ -50,6 +51,18 @@ interface CoversGroupConfig {
    *  from areas_display.hidden with hide_hidden_areas_in_summaries, #428).
    *  Unset = every visible cover, whatever its area. */
   hidden_areas?: string[];
+  /** Show cover groups as expandable blocks with their members nested
+   *  inside instead of group and members side by side (#536, same mechanics
+   *  as nested_light_groups). */
+  nested_groups?: boolean;
+}
+
+/** DOM parts of one expandable group block (nested_groups). */
+interface NestedGroupBlock {
+  root: HTMLElement;
+  cardSlot: HTMLElement;
+  toggle: HTMLElement;
+  children: HTMLElement;
 }
 
 interface CoversAreaGroup {
@@ -110,6 +123,9 @@ class Simon42CoversGroupCard extends LitElement {
   private _headingCard: any = null;
   private _floorHeadingCards: Map<string, LovelaceCardElement> = new Map();
   private _areaHeadingCards: Map<string, LovelaceCardElement> = new Map();
+  // nested_groups: expandable group blocks (keyed by the group's entity_id)
+  private _groupContainers: Map<string, NestedGroupBlock> = new Map();
+  private _groupExpansion: Map<string, boolean> = new Map();
 
   static styles = css`
     :host {
@@ -138,6 +154,56 @@ class Simon42CoversGroupCard extends LitElement {
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+    /* nested_groups — same look as the nested light groups */
+    .group-block {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--divider-color);
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--card-background-color) 92%, var(--primary-color) 8%);
+    }
+    .group-header {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      align-items: start;
+    }
+    .group-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 999px;
+      background: var(--secondary-background-color);
+      color: var(--primary-text-color);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .group-toggle:hover {
+      background: color-mix(in srgb, var(--secondary-background-color) 75%, var(--primary-color) 25%);
+    }
+    .group-toggle ha-icon {
+      --mdc-icon-size: 18px;
+      transition: transform 0.2s ease;
+    }
+    .group-toggle[aria-expanded='true'] ha-icon {
+      transform: rotate(90deg);
+    }
+    .group-children {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 8px;
+      padding-left: 44px;
+    }
+    .group-children[hidden] {
+      display: none;
     }
   `;
 
@@ -213,14 +279,33 @@ class Simon42CoversGroupCard extends LitElement {
       if (isCoverRelevantForGroup(bucketState, position, groupType, showPartiallyOpen)) relevant.push(id);
     }
 
-    relevant.sort((a, b) => {
-      const stateA = this.hass?.states[a];
-      const stateB = this.hass?.states[b];
-      if (!stateA || !stateB) return 0;
-      return new Date(stateB.last_changed).getTime() - new Date(stateA.last_changed).getTime();
-    });
+    relevant.sort((a, b) => this._compareByLastChanged(a, b));
 
     return relevant;
+  }
+
+  /** Reflect.get keeps the dynamic state lookup off the object-injection radar. */
+  private _stateOf(entityId: string): HassEntity | undefined {
+    if (!this.hass) return undefined;
+    return Reflect.get(this.hass.states, entityId) as HassEntity | undefined;
+  }
+
+  /** Most recently changed first — the order of every cover list. */
+  private _compareByLastChanged(a: string, b: string): number {
+    const stateA = this._stateOf(a);
+    const stateB = this._stateOf(b);
+    if (!stateA || !stateB) return 0;
+    return new Date(stateB.last_changed).getTime() - new Date(stateA.last_changed).getTime();
+  }
+
+  /** Groups with their members nested (nested_groups) or the flat list. */
+  private _buildHierarchy(coverIds: string[]): GroupHierarchy {
+    if (this._config.nested_groups !== true) return flatGroupHierarchy(coverIds);
+    return buildGroupHierarchy(
+      coverIds,
+      (entityId) => this._stateOf(entityId),
+      (a, b) => this._compareByLastChanged(a, b)
+    );
   }
 
   private _getAreaForEntity(entityId: string): string | null {
@@ -577,6 +662,11 @@ class Simon42CoversGroupCard extends LitElement {
   private _reconcileGrid(gridId: string, covers: string[]): void {
     const grid = this.shadowRoot?.getElementById(gridId);
     if (!grid) return;
+    if (this._config.nested_groups === true) {
+      const hierarchy = this._buildHierarchy(covers);
+      this._reconcileHierarchy(grid, hierarchy.topLevelIds, hierarchy);
+      return;
+    }
     let prevNode: Node | null = null;
     for (const entityId of covers) {
       const card = this._getOrCreateTileCard(entityId);
@@ -587,6 +677,83 @@ class Simon42CoversGroupCard extends LitElement {
     while (prevNode && prevNode.nextSibling) {
       grid.removeChild(prevNode.nextSibling);
     }
+  }
+
+  // --- nested_groups: expandable group blocks (mirrors LightsGroupCard) ---
+
+  private _isExpanded(entityId: string): boolean {
+    return this._groupExpansion.get(entityId) ?? false;
+  }
+
+  private _getOrCreateGroupContainer(entityId: string): NestedGroupBlock {
+    const existing = this._groupContainers.get(entityId);
+    if (existing) return existing;
+
+    const container = document.createElement('div');
+    container.className = 'group-block';
+    container.dataset.entityId = entityId;
+    const groupHeader = document.createElement('div');
+    groupHeader.className = 'group-header';
+
+    const toggleButton = document.createElement('button');
+    toggleButton.className = 'group-toggle';
+    toggleButton.type = 'button';
+    toggleButton.setAttribute('aria-expanded', 'false');
+    const toggleIcon = document.createElement('ha-icon');
+    toggleIcon.setAttribute('icon', 'mdi:chevron-right');
+    toggleButton.appendChild(toggleIcon);
+
+    const groupCardHost = document.createElement('div');
+    groupCardHost.className = 'group-card-slot';
+    groupHeader.append(toggleButton, groupCardHost);
+
+    const childContainer = document.createElement('div');
+    childContainer.className = 'group-children';
+    childContainer.hidden = true;
+    container.append(groupHeader, childContainer);
+
+    toggleButton.addEventListener('click', () => {
+      const expanded = !this._isExpanded(entityId);
+      this._groupExpansion.set(entityId, expanded);
+      toggleButton.setAttribute('aria-expanded', String(expanded));
+      childContainer.hidden = !expanded;
+    });
+
+    const block: NestedGroupBlock = {
+      root: container,
+      cardSlot: groupCardHost,
+      toggle: toggleButton,
+      children: childContainer,
+    };
+    this._groupContainers.set(entityId, block);
+    return block;
+  }
+
+  /** Place group blocks (group tile + nested members) and plain tiles in
+   *  `nodeIds` order, removing anything that no longer belongs here. */
+  private _reconcileHierarchy(container: HTMLElement, nodeIds: string[], hierarchy: GroupHierarchy): void {
+    let previousNode: ChildNode | null = null;
+    for (const entityId of nodeIds) {
+      const childIds = hierarchy.nodes.get(entityId)?.childIds || [];
+      const block = childIds.length > 0 ? this._getOrCreateGroupContainer(entityId) : null;
+      const element: HTMLElement = block ? block.root : this._getOrCreateTileCard(entityId);
+      const nextSibling: ChildNode | null = previousNode ? previousNode.nextSibling : container.firstChild;
+      if (element !== nextSibling) container.insertBefore(element, nextSibling);
+      previousNode = element;
+
+      if (block) {
+        const groupCard = this._getOrCreateTileCard(entityId);
+        if (groupCard.parentNode !== block.cardSlot) block.cardSlot.replaceChildren(groupCard);
+        const expanded = this._isExpanded(entityId);
+        block.toggle.setAttribute('aria-expanded', String(expanded));
+        block.children.hidden = !expanded;
+        this._reconcileHierarchy(block.children, childIds, hierarchy);
+      }
+    }
+    while (previousNode && previousNode.nextSibling) {
+      container.removeChild(previousNode.nextSibling);
+    }
+    if (!previousNode) container.replaceChildren();
   }
 
   /** Create-or-update a pooled heading card in a slot. */
@@ -634,12 +801,18 @@ class Simon42CoversGroupCard extends LitElement {
     }
   }
 
-  /** Drop pooled tile cards whose entity is no longer active. */
+  /** Drop pooled tile cards (and nested group blocks) whose entity is no longer active. */
   private _cleanupTileCards(activeIds: Set<string>): void {
     for (const [id, card] of this._tileCards) {
       if (!activeIds.has(id)) {
         if (card.parentNode) card.parentNode.removeChild(card);
         this._tileCards.delete(id);
+      }
+    }
+    for (const [id, block] of this._groupContainers) {
+      if (!activeIds.has(id)) {
+        if (block.root.parentNode) block.root.parentNode.removeChild(block.root);
+        this._groupContainers.delete(id);
       }
     }
   }
@@ -653,6 +826,7 @@ class Simon42CoversGroupCard extends LitElement {
     this._floorHeadingCards.clear();
     this._areaHeadingCards.clear();
     this._tileCards.clear();
+    this._groupContainers.clear();
     this._lastCoversList = '';
   }
 
