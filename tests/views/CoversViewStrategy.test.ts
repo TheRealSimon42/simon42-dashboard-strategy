@@ -40,6 +40,16 @@ async function coverCards(config: Simon42StrategyConfig): Promise<LovelaceCardCo
   });
 }
 
+describe('covers view — covers_closed_position (#549)', () => {
+  it('passes the position to every group card when set, and no key by default', async () => {
+    for (const card of await coverCards({})) expect(card).not.toHaveProperty('closed_position');
+    const cards = await coverCards({ covers_closed_position: 12 });
+    expect(cards).toHaveLength(6);
+    // The card itself leaves awnings and windows out of the rule
+    for (const card of cards) expect(card.closed_position).toBe(12);
+  });
+});
+
 describe('covers view — hidden overview areas', () => {
   const HIDDEN_KAMMER: Simon42StrategyConfig = { areas_display: { hidden: ['abstellkammer'] } };
 

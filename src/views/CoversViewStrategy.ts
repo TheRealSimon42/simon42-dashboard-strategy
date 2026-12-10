@@ -44,6 +44,7 @@ class Simon42ViewCoversStrategy extends HTMLElement {
     // Only with hide_hidden_areas_in_summaries (#428) — by default every
     // group card (covers, awnings, windows) lists all visible covers
     const hiddenAreas = summaryHiddenAreas(strategyConfig);
+    const closedPosition = strategyConfig.covers_closed_position;
 
     // Separate awnings and windows from other covers — they have different semantics
     const allDeviceClasses = config.device_classes || ['awning', 'blind', 'curtain', 'shade', 'shutter', 'window'];
@@ -56,6 +57,8 @@ class Simon42ViewCoversStrategy extends HTMLElement {
       config: config.config,
       group_by_areas: groupByAreas,
       ...(hiddenAreas ? { hidden_areas: hiddenAreas } : {}),
+      // #549 — the card exempts awnings and windows itself
+      ...(closedPosition !== undefined ? { closed_position: closedPosition } : {}),
     };
 
     const cards: LovelaceCardConfig[] = [];
