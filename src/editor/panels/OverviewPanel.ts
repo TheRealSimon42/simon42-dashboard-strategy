@@ -14,6 +14,8 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { Simon42StrategyConfig } from '../../types/strategy';
 import { localize } from '../../utils/localize';
+import { CLOCK_SIZES, DEFAULT_CLOCK_SIZE, resolveClockSize, type ClockSize } from '../../utils/clock-size';
+import { DEFAULT_OVERVIEW_MAX_COLUMNS, MAX_OVERVIEW_MAX_COLUMNS, overviewMaxColumns } from '../../utils/view-builder';
 import { getAlarmEntities, getSelectEntities } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 
@@ -35,6 +37,28 @@ export function renderOverviewSection(host: StrategyEditorHost): TemplateResult 
         host._toggleChanged('show_clock_card', checked, true)
       )}
       <div class="description">${localize('editor.show_clock_card_desc')}</div>
+      ${
+        showClockCard
+          ? html`
+        <div style="margin-left: 26px; margin-bottom: 8px;">
+          <div style="font-size: 13px; font-weight: 500; color: var(--primary-text-color); margin-top: 4px; margin-bottom: 4px;">
+            ${localize('editor.clock_size')}
+          </div>
+          ${CLOCK_SIZES.map((opt) => {
+            const current = resolveClockSize(host._config);
+            return html`
+              <div class="form-row">
+                <input type="radio" id="clock-size-${opt}" name="clock-size" value=${opt}
+                  ?checked=${current === opt}
+                  @change=${() => clockSizeChanged(host, opt)} />
+                <label for="clock-size-${opt}">${localize('editor.clock_size_' + opt)}</label>
+              </div>
+            `;
+          })}
+        </div>
+      `
+          : nothing
+      }
 
       <div style="font-size: 13px; font-weight: 500; color: var(--primary-text-color); margin-top: 12px; margin-bottom: 4px;">
         ${localize('editor.person_badge_layout')}
@@ -112,6 +136,15 @@ export function renderOverviewSection(host: StrategyEditorHost): TemplateResult 
       )}
       <div class="description">${localize('editor.dense_section_placement_desc')}</div>
 
+      <div class="form-row">
+        <label for="overview-max-columns" style="min-width: 140px;">${localize('editor.overview_max_columns')}</label>
+        <input type="number" id="overview-max-columns" min="1" max=${MAX_OVERVIEW_MAX_COLUMNS} step="1"
+          .value=${String(overviewMaxColumns(host._config))}
+          style="width: 70px;"
+          @change=${(e: Event) => overviewMaxColumnsChanged(host, e)} />
+      </div>
+      <div class="description">${localize('editor.overview_max_columns_desc')}</div>
+
       ${host._renderCheckbox('show-person-badges', localize('editor.show_person_badges'), showPersonBadges, (checked) =>
         host._toggleChanged('show_person_badges', checked, true)
       )}
@@ -145,6 +178,27 @@ function checkSearchCardDependencies(): boolean {
   const hasSearchCard = customElements.get('search-card') !== undefined;
   const hasCardTools = customElements.get('card-tools') !== undefined;
   return hasSearchCard && hasCardTools;
+}
+
+function clockSizeChanged(host: StrategyEditorHost, size: ClockSize): void {
+  const updated: Simon42StrategyConfig = { ...host._config };
+  // The default keeps the config clean (no key = existing behaviour)
+  if (size === DEFAULT_CLOCK_SIZE) {
+    delete updated.clock_size;
+  } else {
+    updated.clock_size = size;
+  }
+  host._fireConfigChanged(updated);
+}
+
+function overviewMaxColumnsChanged(host: StrategyEditorHost, e: Event): void {
+  const value = parseInt((e.target as HTMLInputElement).value, 10);
+  if (isNaN(value) || value < 1 || value > MAX_OVERVIEW_MAX_COLUMNS) return;
+  const newConfig: Simon42StrategyConfig = { ...host._config, overview_max_columns: value };
+  // The default keeps the config clean (no key = existing behaviour)
+  if (value === DEFAULT_OVERVIEW_MAX_COLUMNS) delete newConfig.overview_max_columns;
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
 }
 
 function searchCardVariantChanged(host: StrategyEditorHost, variant: 'custom' | 'tip'): void {

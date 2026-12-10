@@ -14,6 +14,7 @@ import { localize } from '../utils/localize';
 import { getViewVisibleUsers, userVisibilityConditions, unionVisibleUsers } from '../utils/view-visibility';
 import { summaryHiddenAreas } from '../utils/area-utils';
 import { tileStateContentOptions } from '../utils/tile-state-content';
+import { resolveClockSize } from '../utils/clock-size';
 
 /**
  * Spreadable user-visibility for a summary tile: the tile is the overview
@@ -67,6 +68,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
 
   // Check if alarm entity is configured
   const alarmEntity = config.alarm_entity;
+  const clockSize = resolveClockSize(config);
 
   const cards: LovelaceCardConfig[] = [];
 
@@ -85,7 +87,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       // Clock and alarm panel side-by-side
       cards.push({
         type: 'clock',
-        clock_size: 'small',
+        clock_size: clockSize,
         show_seconds: false,
       });
       cards.push({
@@ -97,7 +99,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       // Clock only, full width
       cards.push({
         type: 'clock',
-        clock_size: 'small',
+        clock_size: clockSize,
         show_seconds: false,
         grid_options: {
           columns: 'full',
