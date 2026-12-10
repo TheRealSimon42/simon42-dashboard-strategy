@@ -74,6 +74,7 @@ export type StackKey =
   | 'scenes'
   | 'vacuums'
   | 'switches'
+  | 'buttons'
   | 'misc'
   | 'automations'
   | 'scripts'
@@ -93,6 +94,7 @@ export const DEFAULT_STACKS_ORDER: StackKey[] = [
   'scenes',
   'vacuums',
   'switches',
+  'buttons',
   'misc',
   'automations',
   'scripts',
@@ -146,11 +148,17 @@ export interface Simon42StrategyConfig {
   show_covers_view?: boolean; // default: false — keep the /covers view
   // available even when show_covers_summary is off (#391, battery pattern)
   show_partially_open_covers?: boolean; // default: false
+  covers_closed_position?: number; // default: unset — HA's state decides. 1–99: an
+  // open cover at or below this position (0 = shut) counts as closed in the covers
+  // view and the covers summary (#549); awnings and windows are exempt
   group_covers_by_floors?: boolean; // default: false
   group_covers_by_areas?: boolean; // default: false — group covers by area
   // inside the covers group card (area headings nest under floor headings when
   // group_covers_by_floors is also on). Gives bare cover names ("Window") their
   // area context like the security view (#406)
+  group_covers_by_state?: boolean; // default: true — false lists every cover of a
+  // category (covers, awnings, windows) in one combined group card instead of
+  // open / partially open / closed (#444); floor and area grouping still apply
   show_clock_card?: boolean; // default: true
   clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true
@@ -221,6 +229,10 @@ export interface Simon42StrategyConfig {
   // style: one stacked section per floor with per-area subtitle headings
   // (tap → room view) and the activity log pinned as right-hand sidebar.
   // Off = classic category layout with the activity log as a section
+  security_open_first?: boolean; // default: false — only with
+  // group_security_by_areas: a leading "open / active" section lists the
+  // currently open/unlocked/triggered entities per area, the area blocks
+  // below keep the rest. Reactive via HA visibility conditions (#427)
   hide_hidden_areas_in_security?: boolean; // default: false — by default the
   // security view shows ALL security entities and cameras, including those in
   // areas hidden via areas_display.hidden (#410: hiding an area card must not
@@ -268,6 +280,7 @@ export interface Simon42StrategyConfig {
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
   switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
+  show_buttons_in_rooms?: boolean; // default: false (button/input_button entities as own "Buttons" block in room views, tap presses, #535)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
@@ -603,6 +616,8 @@ export interface RoomEntities {
   /** water_heater domain — boilers, heat pumps */
   water_heater: string[];
   switches: string[];
+  /** button + input_button domains — only filled with show_buttons_in_rooms (#535) */
+  buttons: string[];
   locks: string[];
   automations: string[];
   scripts: string[];
