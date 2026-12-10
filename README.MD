@@ -80,7 +80,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 - **Nicht verfügbare Entitäten ausblenden** — opt-in: Karten und Badges mit `unavailable`/`unknown` verschwinden dynamisch *(ab v1.4.0)*
 - **Eigene Karten** — Beliebige Karten via YAML auf der Übersicht einbinden, Ziel-Section frei wählbar
 - **Eigene Sections** — Komplette eigene Section-Blöcke auf der Übersicht deklarieren, frei positionierbar *(ab v1.4.0)*
-- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips)
+- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips), per Drag & Drop sortierbar
 - **Custom Views** — Eigene Dashboard-Views mit beliebigen Cards via YAML
 - **Reaktive Updates** — Echtzeit-Aktualisierung via LitElement Custom Cards
 - **Mehrsprachig** — Deutsch, Englisch, Russisch, Ungarisch und Polnisch, automatische Erkennung aus HA-Einstellungen, Fallback auf Englisch
@@ -397,6 +397,7 @@ Der `key` verhält sich wie eine eingebaute Section:
 #### Eigene Badges
 
 Beliebige Badges via YAML zum Header der Übersicht hinzufügen — sie erscheinen neben den Personen-Chips.
+Im Editor lassen sie sich über das Griff-Symbol per Drag & Drop in die gewünschte Reihenfolge ziehen.
 
 ```yaml
 # Beispiel: Sonnen-Badge
@@ -601,6 +602,8 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 |--------|-----|----------|------|-------------|
 | `hide_mobile_app_batteries` | boolean | `false` | — | Mobile-App-Batterien ausblenden |
 | `hide_battery_notes_entities` | boolean | `false` | v1.4.0 | Hilfs-Entitäten der Battery-Notes-Integration ausblenden |
+| `battery_ignored_entities` | string[] | `[]` | v1.6.0 | Sperrliste: Batterie-Entitäten, die weder in der Batterie-Übersicht/-Zusammenfassung noch bei den kritischen Batterien der Wartung auftauchen (Suchfeld im Editor) |
+| `battery_ignored_devices` | string[] | `[]` | v1.6.0 | Wie `battery_ignored_entities`, aber für ganze Geräte inkl. ihrer Untergeräte (Geräte-IDs; Suchfeld im Editor) |
 | `battery_critical_threshold` | number | `20` | — | Schwellwert für kritische Batterien (%) |
 | `battery_low_threshold` | number | `50` | — | Schwellwert für niedrige Batterien (%) |
 | `show_area_in_battery_view` | boolean | `false` | v1.4.0 | Bereichsnamen in der Batterie-View anzeigen |

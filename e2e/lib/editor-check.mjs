@@ -3,7 +3,7 @@
 import { gotoView } from './browser-check.mjs';
 import { addLateArea, LATE_AREA } from './fixtures.mjs';
 import { waitFor } from './ha-api.mjs';
-import { collectCardConfigs, findEditDashboardButton } from './page-probe.mjs';
+import { collectBadgeConfigs, collectCardConfigs, findEditDashboardButton } from './page-probe.mjs';
 
 // mdiPencil: the icon of the toolbar's "Edit dashboard" button (see findEditDashboardButton).
 const EDIT_ICON_PATH =
@@ -188,22 +188,27 @@ async function areaListOrder(editor) {
   return editor.locator('.area-item').evaluateAll((items) => items.map((item) => item.dataset.areaId));
 }
 
-/** HTML5 drag & drop with real mouse events: drag handle of one area onto the header of another. */
-async function dragArea(session, editor, draggedId, targetId) {
+/** HTML5 drag & drop with real mouse events: a drag handle onto a target element. */
+async function dragOnto(session, handle, target, what) {
   const { page } = session;
-  const handle = editor.locator(`.area-item[data-area-id="${draggedId}"] .drag-handle`);
-  const target = editor.locator(`.area-item[data-area-id="${targetId}"] .area-header`);
   await target.scrollIntoViewIfNeeded();
   await handle.scrollIntoViewIfNeeded();
   const from = await handle.boundingBox();
   const to = await target.boundingBox();
-  if (!from || !to) throw new Error(`area "${draggedId}" or "${targetId}" is not visible in the editor`);
+  if (!from || !to) throw new Error(`${what}: drag handle or drop target is not visible in the editor`);
   // No intermediate `steps`: WebKit then never fires `drop`. Two moves over the target give every engine a dragover.
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2);
   await page.mouse.move(to.x + to.width / 2 + 2, to.y + to.height / 2 + 2);
   await page.mouse.up();
+}
+
+/** Drag handle of one area onto the header of another. */
+async function dragArea(session, editor, draggedId, targetId) {
+  const handle = editor.locator(`.area-item[data-area-id="${draggedId}"] .drag-handle`);
+  const target = editor.locator(`.area-item[data-area-id="${targetId}"] .area-header`);
+  await dragOnto(session, handle, target, `area "${draggedId}" onto "${targetId}"`);
 }
 
 /**
@@ -351,10 +356,98 @@ async function scenarioAreaOrder(session, settings, ws, problems) {
   problems.push(...(await checkShownAreaOrder(session, settings, ws, moved.expected)));
 }
 
+/** Two custom badges for scenario d, told apart by their name. */
+const CUSTOM_BADGES = [
+  { name: 'S42 Badge A', yaml: 'type: entity\nentity: light.kitchen_lights\nname: S42 Badge A' },
+  { name: 'S42 Badge B', yaml: 'type: entity\nentity: light.bed_light\nname: S42 Badge B' },
+];
+const CUSTOM_BADGE_NAMES = CUSTOM_BADGES.map((badge) => badge.name);
+
+function storedBadgeNames(strategy) {
+  const badges = pick(strategy, ['custom_badges']);
+  if (!Array.isArray(badges)) return [];
+  return badges.map((badge) => pick(badge, ['parsed_config', 'name']));
+}
+
+/** Badge names in the order the editor list shows them (read from each badge's YAML). */
+async function badgeListOrder(editor) {
+  return editor
+    .locator('#custom-badges-list .custom-item textarea')
+    .evaluateAll((areas) => areas.map((area) => (/name: (.+)/.exec(area.value) || [])[1] || null));
+}
+
+/** Badge names of scenario d in the order the overview shows them. */
+async function shownBadgeOrder(session, settings) {
+  await readyView(session, settings, 'home');
+  const badges = await session.page.evaluate(collectBadgeConfigs);
+  return badges.map((badge) => badge.name).filter((name) => CUSTOM_BADGE_NAMES.includes(name));
+}
+
+/** d) Custom badges reordered by drag & drop (#457): editor list, stored config and overview follow the new order. */
+async function scenarioCustomBadgeOrder(session, settings, ws, problems) {
+  if (storedBadgeNames(await storedStrategy(ws, settings)).length > 0)
+    throw new Error('precondition: custom badges are already in the stored config');
+
+  await readyView(session, settings, 'home');
+  let editor = await openEditor(session);
+  await showOnlyPanel(editor, 'mdi:label-outline');
+  const items = editor.locator('#custom-badges-list .custom-item');
+  for (const [index, badge] of CUSTOM_BADGES.entries()) {
+    await editor.locator('#custom-badges-list + button.btn-primary').click();
+    await items.nth(index).waitFor();
+    const textarea = items.nth(index).locator('textarea');
+    await textarea.fill(badge.yaml);
+    await textarea.dispatchEvent('change');
+  }
+  await saveEditor(session);
+  await waitForStoredStrategy(ws, settings, 'both custom badges in the stored config', (strategy) =>
+    sameList(storedBadgeNames(strategy), CUSTOM_BADGE_NAMES)
+  );
+  const shownBefore = await shownBadgeOrder(session, settings);
+  if (!sameList(shownBefore, CUSTOM_BADGE_NAMES))
+    throw new Error(
+      `precondition: overview shows the custom badges as [${shownBefore.join(', ')}], expected [${CUSTOM_BADGE_NAMES.join(', ')}]`
+    );
+
+  editor = await openEditor(session);
+  await showOnlyPanel(editor, 'mdi:label-outline');
+  const expected = [...CUSTOM_BADGE_NAMES].reverse();
+  await dragOnto(
+    session,
+    items.nth(1).locator('.drag-handle'),
+    items.nth(0).locator('.custom-item-header strong'),
+    'second custom badge onto the first'
+  );
+  let listed = await badgeListOrder(editor);
+  try {
+    await waitFor(
+      'the editor list to show the dragged badge first',
+      async () => {
+        listed = await badgeListOrder(editor);
+        return sameList(listed, expected);
+      },
+      { timeoutMs: DRAG_RESULT_TIMEOUT_MS, intervalMs: 100 }
+    );
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Timed out')) throw error;
+    problems.push(`after the drag the editor list shows [${listed.join(', ')}], expected [${expected.join(', ')}]`);
+    await closeEditor(session);
+    return;
+  }
+  await saveEditor(session);
+  await waitForStoredStrategy(ws, settings, 'the new custom badge order in the stored config', (strategy) =>
+    sameList(storedBadgeNames(strategy), expected)
+  );
+  const shownAfter = await shownBadgeOrder(session, settings);
+  if (!sameList(shownAfter, expected))
+    problems.push(`overview shows the custom badges as [${shownAfter.join(', ')}], expected [${expected.join(', ')}]`);
+}
+
 const SCENARIOS = [
   { name: 'a) open editor', run: scenarioOpenEditor },
   { name: 'b) change options, save, reload', run: scenarioChangeOptions },
   { name: 'c) area order + new area (#531)', run: scenarioAreaOrder },
+  { name: 'd) custom badge order (#457)', run: scenarioCustomBadgeOrder },
 ];
 
 /** Runs the editor scenarios in order. Once the editor cannot be opened, the later ones are skipped. */
@@ -378,7 +471,7 @@ export async function checkEditor(session, settings, ws) {
     }
     results.push({ name: scenario.name, problems });
     if (scenario.run === scenarioOpenEditor && problems.length > 0) {
-      results.push({ name: 'b) + c)', problems: ['skipped: the editor did not open cleanly'] });
+      results.push({ name: 'b) to d)', problems: ['skipped: the editor did not open cleanly'] });
       break;
     }
   }
