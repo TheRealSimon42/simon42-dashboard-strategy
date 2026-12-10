@@ -13,6 +13,7 @@
 import type { HomeAssistant } from '../types/homeassistant';
 import type { Simon42StrategyConfig } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from './availability-utils';
+import { isClimateActive, type ClimateStateLike } from './climate-state-utils';
 
 export type UtilityViewKey = 'lights' | 'covers' | 'security' | 'batteries' | 'climate';
 
@@ -37,6 +38,8 @@ export function isUtilityViewEnabled(config: Simon42StrategyConfig, view: Utilit
   }
 }
 
+/** Active thermostats for the climate summary tile — classified by the same
+ *  module the climate view groups with (climate-state-utils). */
 export function countActiveClimateEntities(
   hass: HomeAssistant,
   entityIds: Set<string> | null,
@@ -46,14 +49,8 @@ export function countActiveClimateEntities(
   if (!entityIds) return count;
   for (const id of entityIds) {
     if (!isEntityCurrentlyAvailable(hass, id, config)) continue;
-    const state = Reflect.get(hass.states as Record<string, unknown>, id) as
-      | { state?: string; attributes?: Record<string, unknown> }
-      | undefined;
-    if (!state) continue;
-    const hvacState = state.state;
-    if (!hvacState || hvacState === 'off' || hvacState === 'unavailable' || hvacState === 'unknown') continue;
-    const hvacAction = state.attributes?.hvac_action as string | undefined;
-    if (hvacAction === 'idle' || hvacAction === 'off') continue;
+    const state = Reflect.get(hass.states as Record<string, unknown>, id) as ClimateStateLike | undefined;
+    if (!state || !isClimateActive(state)) continue;
     count++;
   }
   return count;

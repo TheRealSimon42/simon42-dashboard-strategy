@@ -54,7 +54,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 
 - **Grafischer Konfigurator** — Keine YAML-Kenntnisse erforderlich, Drag & Drop für Bereiche
 - **Automatische Raum-Erkennung** — Nutzt Home Assistant Areas, Devices & Floors
-- **Spezialisierte Views** — Lichter, Rollos, Sicherheit, Batterien, Klima — jeweils mit Status-Gruppierung
+- **Spezialisierte Views** — Lichter, Rollos, Sicherheit, Batterien, Klima — jeweils mit Status-Gruppierung; in der Lichter-, Rollo- und Klima-Ansicht wechseln die Kacheln bei einem Statuswechsel live die Gruppe (Klima ab v1.6.0)
 - **Zusammenfassungskarten** — Einzeln ein-/ausschaltbar für Lichter, Rollos, Sicherheit, Batterien und Klima
 - **Abschnitts-Reihenfolge** — Sections der Übersicht per Drag & Drop sortieren *(ab v1.3.5)*
 - **Zusätzliche Sections** — Pflanzen, Agenda, To-dos, Personen, Staubsauger, Wartung — alle opt-in, mit Auto-Hide *(ab v1.4.0)*
@@ -378,6 +378,19 @@ content: "Willkommen zuhause!"
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Eigene-Karten-hinzufugen.gif" alt="Eigene Karten hinzufügen" width="800" />
 </p>
 
+**Position in der Ziel-Section** *(ab v1.6.0)* — Karten, die per `target_section` in einer eingebauten Section landen, stehen standardmäßig unter deren Inhalt. Mit `position: top` stehen sie stattdessen am Anfang der Section direkt unter der Überschrift; in der Übersichts-Section nach Uhr, Haus-Modus und Suche, **vor** den Zusammenfassungen. Im Editor als Auswahl „Position“ unter „Zeige in“. Ohne `position` (oder mit `bottom`) bleibt alles wie bisher. Für die Section „Eigene Karten“ und eigene Sections gilt die Reihenfolge der Einträge.
+
+```yaml
+strategy:
+  type: custom:simon42-dashboard
+  custom_cards:
+    - target_section: overview
+      position: top        # vor den Zusammenfassungen statt darunter
+      parsed_config:
+        type: markdown
+        content: "Status-Überblick"
+```
+
 #### Eigene Sections *(ab v1.4.0)*
 
 Komplette eigene Section-Blöcke auf der Übersicht — die Lücke zwischen „Karte in bestehende Section einfügen" (Eigene Karten) und „ganze View anlegen" (Custom Views). Jede eigene Section hat einen Key und den **kompletten Section-Code als YAML** — exakt das, was der Raw-Editor eines beliebigen Dashboards für eine Section anzeigt. Einfach kopieren und einfügen:
@@ -493,10 +506,11 @@ sections:
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Custom-View-hinzufugen.gif" alt="Custom View hinzufügen" width="800" />
 </p>
 
-**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel, Pfad und Icon werden automatisch vorbefüllt und bleiben anpassbar.
+**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel und Pfad werden automatisch vorbefüllt und bleiben anpassbar.
 
 Zu wissen:
 - Dashboards, die selbst von einer Strategy generiert werden (auch dieses), können nicht referenziert werden — sie haben keine gespeicherten Views.
+- **Icon** *(ab v1.6.0)* — Bleibt das Icon-Feld leer, übernimmt die View live das Icon der referenzierten View; hat die keins, das Sidebar-Icon des Quell-Dashboards (das Standard-Dashboard „Übersicht“ hat keins). Erst wenn beide fehlen, gilt wie bisher `mdi:link-variant`. Ein eigenes Icon hat immer Vorrang. Der Editor füllt das Icon deshalb nicht mehr vor, sondern zeigt das übernommene als Platzhalter.
 - Wird die referenzierte View oder das Quell-Dashboard gelöscht, zeigt die View eine verständliche Fehlerkarte statt eines Fehlers — die Referenz lässt sich dann im Editor korrigieren.
 - Die Sichtbarkeit der referenzierten View folgt dem Simon42-Dashboard: Wer dieses Dashboard sehen darf, sieht auch die referenzierte View — unabhängig von der Sichtbarkeit des Quell-Dashboards.
 
@@ -671,6 +685,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `group_lights_by_floors` | boolean | `false` | — | Lichter nach Etagen gruppieren |
 | `group_lights_by_areas` | boolean | `false` | v1.4.0 | Lichter nach Bereichen gruppieren |
 | `nested_light_groups` | boolean | `false` | v1.3.5 | Verschachtelte Lichtgruppen aufklappbar rendern |
+| `nested_light_groups_collapsed_in_rooms` | boolean | `false` | v1.6.0 | Verschachtelte Lichtgruppen auch in Raum-Views eingeklappt starten (wie in der Lichter-View). Wirkt nur mit `nested_light_groups`; der Auf-/Zuklapp-Zustand wird nicht gespeichert |
 | `lights_sort_by` | `last_changed` \| `name` | `last_changed` | v1.4.0 | Lichter alphabetisch statt nach letzter Änderung sortieren |
 | `group_covers_by_floors` | boolean | `false` | v1.4.0 | Rollos nach Etagen gruppieren |
 | `group_covers_by_areas` | boolean | `false` | v1.4.0 | Rollos nach Bereichen gruppieren |
@@ -681,7 +696,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
-| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet |
+| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet. Ab v1.6.0 setzt `position: top` die Karte an den Anfang einer eingebauten Section (Übersicht: vor die Zusammenfassungen); Standard `bottom` wie bisher |
 | `custom_cards_heading` | string | `"Eigene Karten"` | — | Überschrift der Custom Cards Section |
 | `custom_cards_icon` | string | `"mdi:cards"` | — | Icon der Custom Cards Section |
 | `custom_sections` | object[] | `[]` | v1.4.0 | Eigene Section-Blöcke auf der Übersicht (Key + kompletter Section-Code als YAML — siehe oben) |

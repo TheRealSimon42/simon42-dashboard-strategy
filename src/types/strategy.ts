@@ -157,6 +157,9 @@ export interface Simon42StrategyConfig {
   // group_lights_by_floors is also on). Gives bare light names their area
   // context like the security view (#406)
   nested_light_groups?: boolean; // default: false
+  nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
+  // nested light groups collapsed in room views too (the lights view already
+  // starts them collapsed). Only matters with nested_light_groups (#544)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
@@ -506,6 +509,11 @@ export interface CustomCard {
   /** Target section where this card appears (default: 'custom_cards').
    *  Accepts built-in SectionKeys AND user-defined custom_sections[].key. */
   target_section?: SectionOrderKey;
+  /** Placement inside a built-in target section (#514): 'top' puts the card
+   *  at the start of the section (overview: directly before the summaries),
+   *  'bottom' (default) appends it. Ignored for the custom_cards section and
+   *  for custom_sections. */
+  position?: 'top' | 'bottom';
   /** Raw YAML string entered by the user in the editor */
   yaml?: string;
   /** Parsed Lovelace card config (generated from yaml) */

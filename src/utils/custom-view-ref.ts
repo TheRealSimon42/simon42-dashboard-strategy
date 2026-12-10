@@ -82,13 +82,40 @@ function buildErrorView(cv: CustomView, messageKey: string): LovelaceViewConfig 
   };
 }
 
+/**
+ * Sidebar icons of all dashboards (url_path → icon) from
+ * `lovelace/dashboards/list` — the same call the frontend uses for its
+ * dashboard list. The default dashboard is not part of that list. Never
+ * throws; a failure just means "no dashboard icons".
+ */
+async function fetchDashboardIcons(hass: HomeAssistant): Promise<Map<string, string>> {
+  const icons = new Map<string, string>();
+  try {
+    const list = await hass.callWS<Array<{ url_path?: string; icon?: string }>>({
+      type: 'lovelace/dashboards/list',
+    });
+    for (const dashboard of list) {
+      if (dashboard.url_path && dashboard.icon) icons.set(dashboard.url_path, dashboard.icon);
+    }
+  } catch (error: unknown) {
+    void error;
+  }
+  return icons;
+}
+
+/** Outcome of resolving one reference view; `found` is false for error views. */
+interface ResolvedRef {
+  view: LovelaceViewConfig;
+  found: boolean;
+}
+
 /** Resolve one reference view against the (already fetched) dashboard. */
-function resolveRefView(cv: CustomView, dashboard: FetchedDashboard): LovelaceViewConfig {
-  if (dashboard.error) return buildErrorView(cv, 'custom_views.ref_error_dashboard');
-  if (dashboard.isStrategy) return buildErrorView(cv, 'custom_views.ref_error_strategy');
+function resolveRefView(cv: CustomView, dashboard: FetchedDashboard): ResolvedRef {
+  if (dashboard.error) return { view: buildErrorView(cv, 'custom_views.ref_error_dashboard'), found: false };
+  if (dashboard.isStrategy) return { view: buildErrorView(cv, 'custom_views.ref_error_strategy'), found: false };
   const view = findReferencedView(dashboard.views || [], cv.ref_view || '');
-  if (!view) return buildErrorView(cv, 'custom_views.ref_error_view');
-  return view;
+  if (!view) return { view: buildErrorView(cv, 'custom_views.ref_error_view'), found: false };
+  return { view, found: true };
 }
 
 /**
@@ -112,18 +139,35 @@ export async function resolveCustomViews(
     })
   );
 
+  // A reference view without an own icon takes the icon of the referenced
+  // view, then the sidebar icon of the referenced dashboard (#516). The
+  // dashboard list is fetched only when a view actually needs it.
+  const refResults = new Map<CustomView, ResolvedRef>();
+  let needsDashboardIcons = false;
+  for (const cv of customViews) {
+    if (!cv.title || !cv.path || !isRefView(cv) || !cv.ref_view) continue;
+    const dashboard = fetched.get(cv.ref_dashboard as string);
+    if (!dashboard) continue;
+    const result = resolveRefView(cv, dashboard);
+    refResults.set(cv, result);
+    if (!cv.icon && result.found && !result.view.icon) needsDashboardIcons = true;
+  }
+  const dashboardIcons = needsDashboardIcons ? await fetchDashboardIcons(hass) : new Map<string, string>();
+
   const resolved: LovelaceViewConfig[] = [];
   for (const cv of customViews) {
     if (!cv.title || !cv.path) continue;
     if (isRefView(cv)) {
-      if (!cv.ref_view) continue;
-      const dashboard = fetched.get(cv.ref_dashboard as string);
-      if (!dashboard) continue;
+      const result = refResults.get(cv);
+      if (!result) continue;
+      const inheritedIcon = result.found
+        ? result.view.icon || dashboardIcons.get(cv.ref_dashboard as string)
+        : undefined;
       resolved.push({
-        ...resolveRefView(cv, dashboard),
+        ...result.view,
         title: cv.title,
         path: cv.path,
-        icon: cv.icon || 'mdi:link-variant',
+        icon: cv.icon || inheritedIcon || 'mdi:link-variant',
       });
     } else if (cv.parsed_config) {
       resolved.push({
