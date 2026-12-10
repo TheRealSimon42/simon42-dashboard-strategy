@@ -1,0 +1,20 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { localize, setupLocalize } from '../../src/utils/localize';
+import type { HomeAssistant } from '../../src/types/homeassistant';
+
+function hassWithLanguage(language: string): HomeAssistant {
+  return { locale: { language }, language } as unknown as HomeAssistant;
+}
+
+describe('localize', () => {
+  afterEach(() => {
+    setupLocalize(hassWithLanguage('en'));
+  });
+
+  it('returns Slovak texts for language sk (#548)', () => {
+    setupLocalize(hassWithLanguage('sk'));
+    expect(localize('views.lights')).toBe('Svetlá');
+    expect(localize('views.overview')).toBe('Prehľad');
+  });
+});
