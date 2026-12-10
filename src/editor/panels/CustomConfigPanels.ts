@@ -233,7 +233,6 @@ function renderCustomBadgeItem(host: StrategyEditorHost, badge: CustomBadge, ind
 
   return html`
     <div class="custom-item" data-index=${index}
-      draggable="true"
       @dragstart=${(ev: DragEvent) => handleCustomBadgeDragStart(ev)}
       @dragend=${(ev: DragEvent) => handleCustomBadgeDragEnd(host, ev)}
       @dragover=${(ev: DragEvent) => handleCustomBadgeDragOver(ev)}
@@ -298,6 +297,10 @@ function handleCustomBadgeDragStart(ev: DragEvent): void {
   if (ev.dataTransfer) {
     ev.dataTransfer.effectAllowed = 'move';
     ev.dataTransfer.setData('text/plain', item.dataset.index || '');
+    // Only the handle is draggable (a draggable card blocks text selection in its YAML field in Firefox),
+    // so show the whole card as drag preview.
+    const rect = item.getBoundingClientRect();
+    ev.dataTransfer.setDragImage(item, ev.clientX - rect.left, ev.clientY - rect.top);
   }
 }
 
