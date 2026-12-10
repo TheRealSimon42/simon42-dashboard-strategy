@@ -10,7 +10,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { Registry } from '../../src/Registry';
-import { makeHass, type HassFixtureSpec } from '../fixtures/hass';
+import { makeHass, registryCallWS, type HassFixtureSpec } from '../fixtures/hass';
+import { resetEntityNameCacheForTesting } from '../../src/utils/entity-names';
 import type { HomeAssistant } from '../../src/types/homeassistant';
 
 interface AreaGroup {
@@ -26,6 +27,9 @@ interface CoversCardInternals {
   _getFilteredCoverEntities(hass: HomeAssistant): string[];
   _groupByAreas(covers: string[]): AreaGroup[];
   _buildHeadingConfig(covers: string[], opts: Record<string, unknown>): Record<string, unknown>;
+  _stripCoverType(entityId: string): string;
+  _primeDisplayNames(entityIds: Iterable<string>): void;
+  _tileCards: Map<string, { setConfig(config: Record<string, unknown>): void }>;
 }
 
 const defined = new Map<string, new () => CoversCardInternals>();
@@ -83,6 +87,57 @@ describe('filtered cover list', () => {
   });
 });
 
+describe('covers_closed_position (#549)', () => {
+  type GroupCard = CoversCardInternals & {
+    willUpdate(changed: Map<string, unknown>): void;
+    _getRelevantCovers(): string[];
+  };
+
+  function relevant(cardConfig: Record<string, unknown>): string[] {
+    Registry.resetForTesting();
+    const positioned = makeHass({
+      areas: [{ area_id: 'wohnzimmer', name: 'Wohnzimmer' }],
+      entities: [
+        {
+          entity_id: 'cover.zu88',
+          area_id: 'wohnzimmer',
+          state: 'open',
+          attributes: { device_class: 'shutter', current_position: 12 },
+        },
+        {
+          entity_id: 'cover.halb',
+          area_id: 'wohnzimmer',
+          state: 'open',
+          attributes: { device_class: 'shutter', current_position: 50 },
+        },
+        {
+          entity_id: 'cover.zu',
+          area_id: 'wohnzimmer',
+          state: 'closed',
+          attributes: { device_class: 'shutter', current_position: 0 },
+        },
+      ],
+    });
+    Registry.initialize(positioned, {});
+    const card = makeCard(positioned, { group_by_areas: false, config: {}, ...cardConfig }) as GroupCard;
+    card.willUpdate(new Map([['hass', undefined]]));
+    return card._getRelevantCovers().sort();
+  }
+
+  it('groups by the HA state without the option', () => {
+    expect(relevant({ group_type: 'open' })).toEqual(['cover.halb', 'cover.zu88']);
+    expect(relevant({ group_type: 'closed' })).toEqual(['cover.zu']);
+  });
+
+  it('lists a cover at or below the position under closed', () => {
+    expect(relevant({ group_type: 'open', closed_position: 12 })).toEqual(['cover.halb']);
+    expect(relevant({ group_type: 'closed', closed_position: 12 })).toEqual(['cover.zu', 'cover.zu88']);
+    expect(relevant({ group_type: 'partially_open', show_partially_open: true, closed_position: 12 })).toEqual([
+      'cover.halb',
+    ]);
+  });
+});
+
 describe('area-grouped layout', () => {
   it('buckets hidden-area covers under their own heading in user order, without a room link', () => {
     const card = makeCard(hass);
@@ -113,5 +168,76 @@ describe('area-grouped layout', () => {
       roomPath: null,
     });
     expect(unlinked).not.toHaveProperty('tap_action');
+  });
+});
+
+describe('tile names with user-given entity names (#540)', () => {
+  it('renames pooled tiles once the user-given names arrive', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'wohnzimmer', name: 'Wohnzimmer' }],
+      devices: [{ id: 'dev_rollo', area_id: 'wohnzimmer', name: 'S1PMG3-Rollo' }],
+      entities: [
+        {
+          entity_id: 'cover.rollo',
+          device_id: 'dev_rollo',
+          state: 'open',
+          attributes: { device_class: 'shutter', friendly_name: 'S1PMG3-Rollo Terrasse Rollo' },
+          user_name: 'Terrasse Rollo',
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    Registry.resetForTesting();
+    const namedHass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(namedHass, {});
+    const card = makeCard(namedHass);
+    expect(card._stripCoverType('cover.rollo')).toBe('S1PMG3-Rollo Terrasse');
+
+    const setConfig = vi.fn();
+    card._tileCards.set('cover.rollo', { setConfig });
+    card._primeDisplayNames(['cover.rollo']);
+    await vi.waitFor(() => {
+      expect(setConfig).toHaveBeenCalled();
+    });
+    expect(setConfig.mock.calls[0][0]).toMatchObject({ entity: 'cover.rollo', name: 'Terrasse' });
+  });
+});
+
+describe('combined group heading (group_covers_by_state: false, #444)', () => {
+  it('shows the category label with count and both batch actions', () => {
+    const card = makeCard(hass, { group_type: 'all', group_by_areas: false });
+    const heading = card._buildHeadingConfig(['cover.wohnzimmer', 'cover.flur'], {});
+    expect(heading.heading).toBe('Blinds & Covers (2)');
+    const badges = heading.badges as Array<{ tap_action: { perform_action: string; target: unknown } }>;
+    expect(badges.map((b) => b.tap_action.perform_action)).toEqual(['cover.open_cover', 'cover.close_cover']);
+    for (const badge of badges) {
+      expect(badge.tap_action.target).toEqual({ entity_id: ['cover.wohnzimmer', 'cover.flur'] });
+    }
+  });
+
+  it('uses heading_all and icon_all of a specialised category', () => {
+    const card = makeCard(hass, {
+      group_type: 'all',
+      group_by_areas: false,
+      heading_all: 'Markisen',
+      icon_all: 'mdi:storefront-outline',
+    });
+    const heading = card._buildHeadingConfig(['cover.wohnzimmer'], {});
+    expect(heading.heading).toBe('Markisen (1)');
+    expect(heading.icon).toBe('mdi:storefront-outline');
+  });
+
+  it('lists open and closed covers together', () => {
+    const spec = coversSpec();
+    spec.entities?.push({ entity_id: 'cover.bad', area_id: 'wohnzimmer', state: 'closed', attributes: { device_class: 'shutter' } });
+    Registry.resetForTesting();
+    const mixed = makeHass(spec);
+    Registry.initialize(mixed, DASHBOARD_CONFIG);
+    const card = makeCard(mixed, { group_type: 'all', group_by_areas: false }) as CoversCardInternals & {
+      willUpdate(changed: Map<string, unknown>): void;
+      _getRelevantCovers(): string[];
+    };
+    card.willUpdate(new Map([['hass', undefined]]));
+    expect(card._getRelevantCovers().sort()).toEqual(['cover.bad', 'cover.flur', 'cover.kammer', 'cover.wohnzimmer']);
   });
 });

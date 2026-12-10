@@ -15,8 +15,10 @@ import {
   isBadgeCandidate,
   isDefaultShowName,
   isEnergyBlockSensor,
+  isRadonSensor,
   isWindowContactDeviceClass,
   selectBadgeEntitiesOfType,
+  singleBadgeTypeOf,
   type BadgeCandidate,
 } from '../../src/utils/badge-utils';
 import { makeHass } from '../fixtures/hass';
@@ -140,6 +142,21 @@ describe('window contact device classes (#438)', () => {
   });
 });
 
+describe('garage door contact badges', () => {
+  it('detects garage_door binary sensors as badge candidates with default name', () => {
+    expect(isBadgeCandidate('binary_sensor', 'garage_door', undefined, 'binary_sensor.garage_contact')).toBe(true);
+    expect(isDefaultShowName('garage_door')).toBe(true);
+    expect(isWindowContactDeviceClass('garage_door')).toBe(false);
+  });
+
+  it('colors garage_door sensors like the other contacts', () => {
+    const hass = makeHass({
+      entities: [{ entity_id: 'binary_sensor.garage_contact', attributes: { device_class: 'garage_door' } }],
+    });
+    expect(getColorForEntity('binary_sensor.garage_contact', hass)).toBe('teal');
+  });
+});
+
 // ============================================================================
 // Single-type badge selection — default stays one badge per type, but an
 // explicit editor selection renders every still-selected sensor (#396).
@@ -176,5 +193,107 @@ describe('selectBadgeEntitiesOfType', () => {
 
   it('returns empty for an empty type', () => {
     expect(selectBadgeEntitiesOfType([], new Set(['sensor.lux_1']))).toEqual([]);
+  });
+});
+
+// ============================================================================
+// Explicit editor selection (#534) — badges.selected renders sensors beyond
+// the first one, but badges.hidden still wins.
+// ============================================================================
+
+describe('selectBadgeEntitiesOfType — badges.selected (#534)', () => {
+  const presence = ['binary_sensor.presence_1', 'binary_sensor.presence_2', 'binary_sensor.presence_3'];
+
+  it('renders every selected sensor next to the first one', () => {
+    expect(selectBadgeEntitiesOfType(presence, new Set(), new Set(['binary_sensor.presence_3']))).toEqual([
+      'binary_sensor.presence_1',
+      'binary_sensor.presence_3',
+    ]);
+  });
+
+  it('renders all sensors when all are selected', () => {
+    expect(selectBadgeEntitiesOfType(presence, new Set(), new Set(presence))).toEqual(presence);
+  });
+
+  it('lets badges.hidden win over badges.selected', () => {
+    const hidden = new Set(['binary_sensor.presence_2']);
+    expect(selectBadgeEntitiesOfType(presence, hidden, new Set(['binary_sensor.presence_2']))).toEqual([
+      'binary_sensor.presence_1',
+      'binary_sensor.presence_3',
+    ]);
+  });
+});
+
+describe('singleBadgeTypeOf', () => {
+  it('puts presence and occupancy sensors into one bucket, like the room view', () => {
+    expect(singleBadgeTypeOf('binary_sensor', 'presence', undefined, 'binary_sensor.a')).toBe('occupancy');
+    expect(singleBadgeTypeOf('binary_sensor', 'occupancy', undefined, 'binary_sensor.b')).toBe('occupancy');
+    expect(singleBadgeTypeOf('binary_sensor', 'motion', undefined, 'binary_sensor.c')).toBe('motion');
+  });
+
+  it('treats contacts as independent badges', () => {
+    expect(singleBadgeTypeOf('binary_sensor', 'door', undefined, 'binary_sensor.door')).toBeUndefined();
+    expect(singleBadgeTypeOf('binary_sensor', 'window', undefined, 'binary_sensor.window')).toBeUndefined();
+    expect(singleBadgeTypeOf('binary_sensor', 'garage_door', undefined, 'binary_sensor.garage')).toBeUndefined();
+  });
+
+  it('classifies sensors in the room view order', () => {
+    expect(singleBadgeTypeOf('sensor', 'illuminance', 'lx', 'sensor.lux')).toBe('illuminance');
+    expect(singleBadgeTypeOf('sensor', 'moisture', '%', 'sensor.soil')).toBe('soil_moisture');
+    expect(singleBadgeTypeOf('sensor', undefined, 'g/m³', 'sensor.abs_humidity')).toBe('absolute_humidity');
+    expect(singleBadgeTypeOf('sensor', 'battery', '%', 'sensor.remote_battery')).toBe('battery');
+    expect(singleBadgeTypeOf('sensor', undefined, 'Bq/m³', 'sensor.airq_radon')).toBe('radon');
+  });
+});
+
+// ============================================================================
+// Radon sensors (#464) — detected via device_class OR unit, because several
+// integrations (airQ, RadonEye, ecowitt) report radon without device_class.
+// ============================================================================
+
+describe('isRadonSensor', () => {
+  it('matches the radon device_class', () => {
+    expect(isRadonSensor('radon', 'Bq/m³')).toBe(true);
+    expect(isRadonSensor('radon', undefined)).toBe(true);
+  });
+
+  it('matches radon units without a device_class', () => {
+    expect(isRadonSensor(undefined, 'Bq/m³')).toBe(true);
+    expect(isRadonSensor(undefined, 'pCi/L')).toBe(true);
+  });
+
+  it('does not match gas meters or other volume units', () => {
+    expect(isRadonSensor('gas', 'm³')).toBe(false);
+    expect(isRadonSensor(undefined, 'm³')).toBe(false);
+    expect(isRadonSensor(undefined, 'g/m³')).toBe(false);
+    expect(isRadonSensor(undefined, undefined)).toBe(false);
+  });
+});
+
+describe('isBadgeCandidate — radon (#464)', () => {
+  it('accepts radon sensors with device_class', () => {
+    expect(isBadgeCandidate('sensor', 'radon', 'Bq/m³', 'sensor.bedroom_radon')).toBe(true);
+  });
+
+  it('accepts radon sensors identified only by unit (airQ)', () => {
+    expect(isBadgeCandidate('sensor', undefined, 'Bq/m³', 'sensor.airq_radon')).toBe(true);
+    expect(isBadgeCandidate('sensor', undefined, 'pCi/L', 'sensor.basement_level')).toBe(true);
+  });
+
+  it('keeps gas meters out of the badge candidates', () => {
+    expect(isBadgeCandidate('sensor', 'gas', 'm³', 'sensor.kitchen_gas_meter')).toBe(false);
+  });
+});
+
+describe('getColorForEntity — radon (#464)', () => {
+  it('colors radon badges via device_class and via unit fallback', () => {
+    const hass = makeHass({
+      entities: [
+        { entity_id: 'sensor.bedroom_radon', attributes: { device_class: 'radon', unit_of_measurement: 'Bq/m³' } },
+        { entity_id: 'sensor.airq_radon', attributes: { unit_of_measurement: 'Bq/m³' } },
+      ],
+    });
+    expect(getColorForEntity('sensor.bedroom_radon', hass)).toBe('brown');
+    expect(getColorForEntity('sensor.airq_radon', hass)).toBe('brown');
   });
 });

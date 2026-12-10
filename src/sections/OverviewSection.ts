@@ -13,6 +13,8 @@ import type { LovelaceCardConfig, LovelaceSectionConfig } from '../types/lovelac
 import { localize } from '../utils/localize';
 import { getViewVisibleUsers, userVisibilityConditions, unionVisibleUsers } from '../utils/view-visibility';
 import { summaryHiddenAreas } from '../utils/area-utils';
+import { tileStateContentOptions } from '../utils/tile-state-content';
+import { resolveClockSize } from '../utils/clock-size';
 
 /**
  * Spreadable user-visibility for a summary tile: the tile is the overview
@@ -30,6 +32,8 @@ export interface OverviewSectionParams {
   showSearchCard: boolean;
   config: Simon42StrategyConfig;
   hass: HomeAssistant;
+  /** Custom cards with position: top (#514), placed directly before the summaries */
+  topCards?: LovelaceCardConfig[];
 }
 
 /**
@@ -61,11 +65,13 @@ export function createHouseModeCards(config: Simon42StrategyConfig): LovelaceCar
 
 export function createOverviewSection(data: OverviewSectionParams): LovelaceSectionConfig | null {
   const { showSearchCard, config, hass } = data;
+  const topCards = data.topCards ?? [];
   const showClockCard = config.show_clock_card !== false;
   const hidden = new Set(config.hidden_section_headings || []);
 
   // Check if alarm entity is configured
   const alarmEntity = config.alarm_entity;
+  const clockSize = resolveClockSize(config);
 
   const cards: LovelaceCardConfig[] = [];
 
@@ -84,7 +90,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       // Clock and alarm panel side-by-side
       cards.push({
         type: 'clock',
-        clock_size: 'small',
+        clock_size: clockSize,
         show_seconds: false,
       });
       cards.push({
@@ -96,7 +102,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       // Clock only, full width
       cards.push({
         type: 'clock',
-        clock_size: 'small',
+        clock_size: clockSize,
         show_seconds: false,
         grid_options: {
           columns: 'full',
@@ -138,6 +144,10 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       });
     }
   }
+
+  // Custom cards with position: top (#514) — after clock/house mode/search,
+  // before the summaries block.
+  cards.push(...topCards);
 
   // Summaries columns (default: 2)
   const summariesColumns = config.summaries_columns || 2;
@@ -185,6 +195,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       areas_options: config.areas_options || {},
       ...(config.hide_unavailable_entities === true ? { hide_unavailable_entities: true } : {}),
       ...hiddenAreasConfig,
+      ...(config.covers_closed_position !== undefined ? { closed_position: config.covers_closed_position } : {}),
     });
   }
 
@@ -205,6 +216,8 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       hide_mobile_app_batteries: config.hide_mobile_app_batteries,
       hide_battery_notes_entities: config.hide_battery_notes_entities,
       battery_critical_threshold: config.battery_critical_threshold,
+      ...(config.battery_ignored_entities ? { battery_ignored_entities: config.battery_ignored_entities } : {}),
+      ...(config.battery_ignored_devices ? { battery_ignored_devices: config.battery_ignored_devices } : {}),
       ...(config.hide_unavailable_entities === true ? { hide_unavailable_entities: true } : {}),
     });
   }
@@ -228,6 +241,8 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       hide_mobile_app_batteries: config.hide_mobile_app_batteries,
       hide_battery_notes_entities: config.hide_battery_notes_entities,
       battery_critical_threshold: config.battery_critical_threshold,
+      ...(config.battery_ignored_entities ? { battery_ignored_entities: config.battery_ignored_entities } : {}),
+      ...(config.battery_ignored_devices ? { battery_ignored_devices: config.battery_ignored_devices } : {}),
       // ignore list for the unavailable scan (#395) — only when set, so
       // existing configs keep generating byte-identical card configs
       ...(config.maintenance_ignored_entities
@@ -334,23 +349,23 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
 
     const showState = config.favorites_show_state === true;
     const hideLastChanged = config.favorites_hide_last_changed === true;
-    const stateContent: string[] = [];
-    if (showState) stateContent.push('state');
-    if (!hideLastChanged) stateContent.push('last_changed');
-
     for (const entityId of favoriteEntities) {
+      const domain = entityId.split('.')[0];
+      const stateContentOptions = tileStateContentOptions(showState, hideLastChanged, domain);
       cards.push({
         type: 'tile',
         entity: entityId,
         show_entity_picture: true,
         vertical: false,
-        ...(stateContent.length > 0 ? { state_content: stateContent } : {}),
+        ...stateContentOptions,
       });
     }
   }
 
-  // If nothing is visible, skip the entire section
-  if (cards.length === 0) {
+  // If nothing built-in is visible, skip the entire section. Top cards alone
+  // don't count: the assembly then keeps a heading-only anchor section and
+  // places them there, like any other auto-hidden section (#429).
+  if (cards.length === topCards.length) {
     return null;
   }
 

@@ -11,6 +11,7 @@ import { localize } from '../utils/localize';
 import { stripAreaName, getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
+import { primeUserEntityNames } from '../utils/entity-names';
 import { scenesForLightGroup, sceneLabel } from '../utils/scene-groups';
 
 declare global {
@@ -236,6 +237,7 @@ class Simon42LightsGroupCard extends LitElement {
     if (!this._cachedSourceIds) {
       if (!Registry.initialized) return;
       this._cachedSourceIds = new Set(this._getSourceLightEntities());
+      this._primeDisplayNames(this._cachedSourceIds);
     }
 
     // Always propagate hass to child cards
@@ -323,6 +325,21 @@ class Simon42LightsGroupCard extends LitElement {
     return areaId;
   }
 
+  /** User-given names (#540) arrive asynchronously; the room view usually
+   *  loaded them in generate() already, so this rarely changes a tile. */
+  private _primeDisplayNames(entityIds: Iterable<string>): void {
+    if (!this.hass || !this._config.area) return;
+    void primeUserEntityNames(this.hass, entityIds).then((changed) => {
+      if (changed) this._refreshTileNames();
+    });
+  }
+
+  private _refreshTileNames(): void {
+    for (const [entityId, card] of this._tileCards) {
+      card.setConfig(this._buildTileConfig(entityId));
+    }
+  }
+
   private _getDisplayName(entityId: string): string | undefined {
     if (!this.hass) return undefined;
     if (this._config.area) {
@@ -333,7 +350,9 @@ class Simon42LightsGroupCard extends LitElement {
 
   private _getGroupChildIds(entityId: string, candidateSet: Set<string>): string[] {
     const entityState = this._getState(entityId);
-    const members = entityState?.attributes?.entity_id;
+    // Light groups list their members in `entity_id`; integration-provided
+    // groups such as Zigbee2MQTT groups use the `group_entities` attribute.
+    const members = entityState?.attributes?.entity_id ?? entityState?.attributes?.group_entities;
     if (!Array.isArray(members)) return [];
 
     const childIds = members.filter(
@@ -590,6 +609,13 @@ class Simon42LightsGroupCard extends LitElement {
 
     const card = document.createElement('hui-tile-card') as LovelaceCardElement;
     card.hass = this.hass;
+    card.setConfig(this._buildTileConfig(entityId));
+    card.dataset.entityId = entityId;
+    this._tileCards.set(entityId, card);
+    return card;
+  }
+
+  private _buildTileConfig(entityId: string): Record<string, unknown> {
     const cardConfig: any = { type: 'tile', entity: entityId, vertical: false, state_content: 'last_changed' };
     const displayName = this._getDisplayName(entityId);
     if (displayName) {
@@ -604,10 +630,7 @@ class Simon42LightsGroupCard extends LitElement {
       cardConfig.features = [{ type: 'light-brightness' }];
       cardConfig.features_position = 'inline';
     }
-    card.setConfig(cardConfig);
-    card.dataset.entityId = entityId;
-    this._tileCards.set(entityId, card);
-    return card;
+    return cardConfig;
   }
 
   // --- scene chips ---------------------------------------------------

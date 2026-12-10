@@ -7,10 +7,16 @@ import type { HomeAssistant, HassEntity } from '../types/homeassistant';
 import { Registry } from '../Registry';
 import { trackHassUpdate, debugLog, timeStart, timeEnd } from '../utils/debug';
 import { localize } from '../utils/localize';
-import { getBatteryEntities, isRelayOpeningSensor, SECURITY_EXCLUDED_PLATFORMS } from '../utils/entity-filter';
+import {
+  getBatteryEntities,
+  isRelayOpeningSensor,
+  notExcludedFromSecurity,
+  SECURITY_EXCLUDED_PLATFORMS,
+} from '../utils/entity-filter';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { buildMaintenanceScan, countMaintenanceItems, type MaintenanceScan } from '../utils/maintenance-utils';
 import { countActiveClimateEntities } from '../utils/summary-view-utils';
+import { effectiveCoverState } from '../utils/cover-state-utils';
 
 type SummaryType = 'lights' | 'covers' | 'security' | 'batteries' | 'climate' | 'maintenance';
 
@@ -26,6 +32,8 @@ interface SummaryCardConfig {
   summary_type: SummaryType;
   hide_mobile_app_batteries?: boolean;
   hide_battery_notes_entities?: boolean;
+  battery_ignored_entities?: string[];
+  battery_ignored_devices?: string[];
   battery_critical_threshold?: number;
   hide_unavailable_entities?: boolean;
   // maintenance type only: ignore list for the unavailable scan (#395)
@@ -40,6 +48,9 @@ interface SummaryCardConfig {
    *  count follows hide_hidden_areas_in_security instead; batteries and
    *  maintenance never filter by area. */
   hidden_areas?: string[];
+  /** covers type only: covers_closed_position (#549) — open covers at or
+   *  below this position are not counted, like the covers view lists them. */
+  closed_position?: number;
 }
 
 interface DisplayConfig {
@@ -203,9 +214,9 @@ class Simon42SummaryCard extends LitElement {
         break;
 
       case 'security': {
-        const lockIds = Registry.getVisibleEntityIdsForDomain('lock');
-        const coverIds = Registry.getVisibleEntityIdsForDomain('cover');
-        const binarySensorIds = Registry.getVisibleEntityIdsForDomain('binary_sensor');
+        const lockIds = Registry.getVisibleEntityIdsForDomain('lock').filter(notExcludedFromSecurity);
+        const coverIds = Registry.getVisibleEntityIdsForDomain('cover').filter(notExcludedFromSecurity);
+        const binarySensorIds = Registry.getVisibleEntityIdsForDomain('binary_sensor').filter(notExcludedFromSecurity);
 
         result = [];
         for (const id of lockIds) {
@@ -300,7 +311,15 @@ class Simon42SummaryCard extends LitElement {
       case 'covers':
         for (const id of this._relevantEntityIds) {
           if (!isEntityCurrentlyAvailable(hass, id, this._config)) continue;
-          const s = hass.states[id]?.state;
+          const coverState = Reflect.get(hass.states, id) as HassEntity | undefined;
+          const s = coverState
+            ? effectiveCoverState(
+                coverState.state,
+                coverState.attributes.current_position,
+                coverState.attributes.device_class,
+                this._config.closed_position
+              )
+            : undefined;
           // Feedback-less covers (state "unknown", e.g. Somfy io remotes without
           // position sensors) are listed under "open" in the covers view
           // (#439 / #454) — count them the same way so the tile matches the view.

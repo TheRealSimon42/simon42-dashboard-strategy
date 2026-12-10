@@ -7,7 +7,10 @@
 // ====================================================================
 
 import type { HomeAssistant, HassEntity } from '../types/homeassistant';
+import type { Simon42StrategyConfig } from '../types/strategy';
+import { Registry } from '../Registry';
 import { deviceLookupFromRecord, getEffectiveDeviceAreaId } from '../utils/device-utils';
+import { hasState } from '../utils/state-utils';
 
 export interface AlarmEntityOption {
   entity_id: string;
@@ -102,6 +105,28 @@ export function getWeatherEntities(hass: HomeAssistant | null): AlarmEntityOptio
   if (!hass) return [];
   return Object.keys(hass.states)
     .filter((entityId) => entityId.startsWith('weather.'))
+    .map((entityId) => {
+      const stateObj = stateFor(hass, entityId);
+      return {
+        entity_id: entityId,
+        name: stateObj?.attributes.friendly_name || entityId.split('.')[1].replace(/_/g, ' '),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Calendars the agenda section can show — the same set AgendaSection uses
+ * (Registry-visible: no `no_dboard` label, not hidden, not hidden via
+ * areas_options; with a state). Offering any other calendar would give a
+ * checkbox without effect. Registry is initialized by the dashboard render,
+ * so this is a no-op there (same pattern as SummariesPanel).
+ */
+export function getCalendarEntities(hass: HomeAssistant | null, config: Simon42StrategyConfig): AlarmEntityOption[] {
+  if (!hass) return [];
+  Registry.initialize(hass, config);
+  return Registry.getVisibleEntityIdsForDomain('calendar')
+    .filter((entityId) => hasState(hass, entityId))
     .map((entityId) => {
       const stateObj = stateFor(hass, entityId);
       return {

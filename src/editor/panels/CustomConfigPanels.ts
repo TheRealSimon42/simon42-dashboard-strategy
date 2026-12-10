@@ -16,11 +16,19 @@
    handler arrows (`(checked) => host._toggleChanged(...)`). */
 import { html, nothing, type TemplateResult } from 'lit';
 import yaml from 'js-yaml';
-import type { Simon42StrategyConfig, CustomView, CustomCard, CustomBadge, CustomSection } from '../../types/strategy';
+import type {
+  Simon42StrategyConfig,
+  CustomView,
+  CustomCard,
+  CustomBadge,
+  CustomSection,
+  SectionKey,
+} from '../../types/strategy';
 import { DEFAULT_SECTIONS_ORDER } from '../../types/strategy';
 import { SECTION_META_BY_KEY } from '../../sections/section-registry';
 import { localize } from '../../utils/localize';
 import { getViewOptions } from './ViewVisibilityPanel';
+import { renameInViewsOrder } from '../../utils/view-order';
 import type { StrategyEditorHost, RefDashboardOption } from '../editor-host';
 
 // -- Custom Cards ---------------------------------------------------------
@@ -96,6 +104,7 @@ function renderCustomCardItem(host: StrategyEditorHost, card: CustomCard, index:
             )}
           </select>
         </div>
+        ${renderCustomCardPosition(host, card, index)}
         <textarea rows="6" placeholder=${localize('editor.yaml_placeholder')}
           .value=${card.yaml || ''}
           style="width: 100%;"
@@ -106,6 +115,46 @@ function renderCustomCardItem(host: StrategyEditorHost, card: CustomCard, index:
       </div>
     </div>
   `;
+}
+
+// position: top|bottom (#514) only applies to built-in target sections —
+// the custom_cards section and custom_sections keep their own order.
+function renderCustomCardPosition(
+  host: StrategyEditorHost,
+  card: CustomCard,
+  index: number
+): TemplateResult | typeof nothing {
+  const target = card.target_section || 'custom_cards';
+  if (target === 'custom_cards' || !SECTION_META_BY_KEY.has(target as SectionKey)) return nothing;
+  const isTop = card.position === 'top';
+  return html`
+    <div class="custom-card-target">
+      <label>${localize('editor.custom_card_position')}:</label>
+      <select
+        @change=${(e: Event) => updateCustomCardPosition(host, index, (e.target as HTMLSelectElement).value)}>
+        <option value="bottom" ?selected=${!isTop}>${localize('editor.custom_card_position_bottom')}</option>
+        <option value="top" ?selected=${isTop}>${localize('editor.custom_card_position_top')}</option>
+      </select>
+    </div>
+  `;
+}
+
+// 'bottom' is the default — store no key for it, so existing configs stay
+// byte-identical after a round trip through the editor.
+function updateCustomCardPosition(host: StrategyEditorHost, index: number, value: string): void {
+  const customCards: CustomCard[] = [...(host._config.custom_cards || [])];
+  const existing = customCards.at(index);
+  if (!existing) return;
+  const updated: CustomCard = { ...existing };
+  if (value === 'top') {
+    updated.position = 'top';
+  } else {
+    delete updated.position;
+  }
+  customCards.splice(index, 1, updated);
+  const newConfig: Simon42StrategyConfig = { ...host._config, custom_cards: customCards };
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
 }
 
 function customCardsHeadingChanged(host: StrategyEditorHost, e: Event): void {
@@ -232,9 +281,17 @@ function renderCustomBadgeItem(host: StrategyEditorHost, badge: CustomBadge, ind
       : nothing;
 
   return html`
-    <div class="custom-item" data-index=${index}>
+    <div class="custom-item" data-index=${index}
+      @dragstart=${(ev: DragEvent) => handleCustomBadgeDragStart(ev)}
+      @dragend=${(ev: DragEvent) => handleCustomBadgeDragEnd(host, ev)}
+      @dragover=${(ev: DragEvent) => handleCustomBadgeDragOver(ev)}
+      @dragleave=${(ev: DragEvent) => handleCustomBadgeDragLeave(ev)}
+      @drop=${(ev: DragEvent) => handleCustomBadgeDrop(host, ev)}>
       <div class="custom-item-header">
-        <strong>Badge ${index + 1}</strong>
+        <div>
+          <span class="drag-handle" draggable="true">&#x2630;</span>
+          <strong>Badge ${index + 1}</strong>
+        </div>
         <button class="btn-remove" @click=${() => removeCustomBadge(host, index)}>&#x2715;</button>
       </div>
       <textarea rows="4" placeholder="type: entity&#10;entity: sun.sun"
@@ -246,6 +303,89 @@ function renderCustomBadgeItem(host: StrategyEditorHost, badge: CustomBadge, ind
       </div>
     </div>
   `;
+}
+
+export function reorderCustomBadge(host: StrategyEditorHost, fromIndex: number, toIndex: number): void {
+  const customBadges = [...(host._config.custom_badges || [])];
+  if (
+    !Number.isInteger(fromIndex) ||
+    !Number.isInteger(toIndex) ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= customBadges.length ||
+    toIndex >= customBadges.length ||
+    fromIndex === toIndex
+  ) {
+    return;
+  }
+
+  const movedBadge = customBadges.at(fromIndex);
+  if (!movedBadge) return;
+  customBadges.splice(fromIndex, 1);
+  customBadges.splice(toIndex, 0, movedBadge);
+
+  const newConfig: Simon42StrategyConfig = { ...host._config, custom_badges: customBadges };
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
+function handleCustomBadgeDragStart(ev: DragEvent): void {
+  const dragHandle = (ev.target as HTMLElement).closest('.drag-handle');
+  if (!dragHandle) {
+    ev.preventDefault();
+    return;
+  }
+
+  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
+  if (!item) {
+    ev.preventDefault();
+    return;
+  }
+
+  item.classList.add('dragging');
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', item.dataset.index || '');
+    // Only the handle is draggable (a draggable card blocks text selection in its YAML field in Firefox),
+    // so show the whole card as drag preview.
+    const rect = item.getBoundingClientRect();
+    ev.dataTransfer.setDragImage(item, ev.clientX - rect.left, ev.clientY - rect.top);
+  }
+}
+
+function handleCustomBadgeDragEnd(host: StrategyEditorHost, ev: DragEvent): void {
+  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
+  if (item) item.classList.remove('dragging');
+
+  host.shadowRoot?.querySelectorAll('#custom-badges-list .custom-item.drag-over').forEach((element) => {
+    element.classList.remove('drag-over');
+  });
+}
+
+function handleCustomBadgeDragOver(ev: DragEvent): void {
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+  (ev.currentTarget as HTMLElement).classList.add('drag-over');
+}
+
+function handleCustomBadgeDragLeave(ev: DragEvent): void {
+  (ev.currentTarget as HTMLElement).classList.remove('drag-over');
+}
+
+function handleCustomBadgeDrop(host: StrategyEditorHost, ev: DragEvent): void {
+  ev.stopPropagation();
+  ev.preventDefault();
+
+  const dropTarget = ev.currentTarget as HTMLElement;
+  dropTarget.classList.remove('drag-over');
+
+  const draggedIndex = ev.dataTransfer?.getData('text/plain');
+  const targetIndex = dropTarget.dataset.index;
+  if (draggedIndex === undefined || draggedIndex === '' || targetIndex === undefined) return;
+
+  const fromIndex = Number(draggedIndex);
+  const toIndex = Number(targetIndex);
+  reorderCustomBadge(host, fromIndex, toIndex);
 }
 
 function addCustomBadge(host: StrategyEditorHost): void {
@@ -357,6 +497,18 @@ export function renderCustomViewsSection(host: StrategyEditorHost): TemplateResu
   `;
 }
 
+/**
+ * Icon placeholder: for a reference view the icon it inherits when the field
+ * stays empty (#516) — referenced view, then referenced dashboard, then the
+ * link icon. The runtime resolves the same chain live on every load.
+ */
+function customViewIconPlaceholder(host: StrategyEditorHost, view: CustomView): string {
+  if (!isRefViewItem(view)) return 'mdi:star';
+  const dashboard = (host._refDashboards || []).find((d) => d.url_path === view.ref_dashboard);
+  const sourceView = (dashboard?.views || []).find((v) => (v.path ?? String(v.index)) === view.ref_view);
+  return sourceView?.icon || dashboard?.icon || 'mdi:link-variant';
+}
+
 function renderCustomViewItem(host: StrategyEditorHost, view: CustomView, index: number): TemplateResult {
   return html`
     <div class="custom-item" data-index=${index}>
@@ -372,7 +524,7 @@ function renderCustomViewItem(host: StrategyEditorHost, view: CustomView, index:
           <input type="text" .value=${view.path || ''} placeholder=${localize('editor.path_placeholder')}
             style="flex: 2;"
             @change=${(e: Event) => updateCustomViewField(host, index, 'path', (e.target as HTMLInputElement).value)} />
-          <input type="text" .value=${view.icon || ''} placeholder="mdi:star"
+          <input type="text" .value=${view.icon || ''} placeholder=${customViewIconPlaceholder(host, view)}
             style="flex: 1;"
             @change=${(e: Event) => updateCustomViewField(host, index, 'icon', (e.target as HTMLInputElement).value)} />
         </div>
@@ -522,15 +674,15 @@ async function loadRefDashboards(host: StrategyEditorHost): Promise<void> {
 
   const options: RefDashboardOption[] = [];
   try {
-    const list = await hass.callWS<Array<{ url_path: string; title: string }>>({
+    const list = await hass.callWS<Array<{ url_path: string; title: string; icon?: string }>>({
       type: 'lovelace/dashboards/list',
     });
-    const candidates = [
+    const candidates: Array<{ url_path: string; title: string; icon?: string }> = [
       { url_path: 'lovelace', title: localize('editor.ref_default_dashboard') },
       // Some HA versions include the default dashboard in the list — dedupe
       ...list
         .filter((d) => d.url_path && d.url_path !== 'lovelace')
-        .map((d) => ({ url_path: d.url_path, title: d.title })),
+        .map((d) => ({ url_path: d.url_path, title: d.title, icon: d.icon })),
     ];
     await Promise.all(
       candidates.map(async (candidate) => {
@@ -546,7 +698,9 @@ async function loadRefDashboards(host: StrategyEditorHost): Promise<void> {
             icon: typeof v.icon === 'string' ? v.icon : undefined,
             index,
           }));
-          if (views.length > 0) options.push({ url_path: candidate.url_path, title: candidate.title, views });
+          if (views.length > 0) {
+            options.push({ url_path: candidate.url_path, title: candidate.title, icon: candidate.icon, views });
+          }
         } catch (error: unknown) {
           // Dashboard without stored config (auto-generated default) or no
           // access — simply not referenceable, skip silently.
@@ -639,12 +793,13 @@ function refViewChanged(host: StrategyEditorHost, index: number, refView: string
   const dashboard = (host._refDashboards || []).find((d) => d.url_path === existing.ref_dashboard);
   const sourceView = (dashboard?.views || []).find((v) => (v.path ?? String(v.index)) === refView);
 
-  // Auto-fill title/path/icon from the source view; only fill fields the
-  // user hasn't set yet so a re-selection doesn't clobber manual edits.
+  // Auto-fill title/path from the source view; only fill fields the user
+  // hasn't set yet so a re-selection doesn't clobber manual edits. The icon
+  // stays empty on purpose: the view then inherits the icon of the source
+  // view or dashboard live on every load (#516).
   const updated: CustomView = { ...existing, ref_view: refView };
   if (!updated.title && sourceView?.title) updated.title = sourceView.title;
   if (!updated.title) updated.title = localize('editor.new_view');
-  if (!updated.icon) updated.icon = sourceView?.icon || 'mdi:link-variant';
   if (!updated.path) {
     const base = sourceView?.path || `custom-view-${index + 1}`;
     updated.path = uniquifyViewPath(base, takenViewPaths(host, index));
@@ -675,9 +830,18 @@ export function removeCustomView(host: StrategyEditorHost, index: number): void 
     if (Object.keys(nextVisibility).length === 0) delete newConfig.view_visible_users;
     else newConfig.view_visible_users = nextVisibility;
   }
+  if (removed.path) applyViewsOrderRename(newConfig, removed.path);
 
   host._config = newConfig;
   host._fireConfigChanged(newConfig);
+}
+
+/** Keep views_order in sync when a custom view path is renamed or removed. */
+function applyViewsOrderRename(config: Simon42StrategyConfig, oldPath: string, newPath?: string): void {
+  if (!config.views_order?.includes(oldPath)) return;
+  const next = renameInViewsOrder(config.views_order, oldPath, newPath);
+  if (next) config.views_order = next;
+  else delete config.views_order;
 }
 
 export function updateCustomViewField(host: StrategyEditorHost, index: number, field: string, value: string): void {
@@ -700,6 +864,9 @@ export function updateCustomViewField(host: StrategyEditorHost, index: number, f
     if (value) Reflect.set(nextVisibility, value, users);
     if (Object.keys(nextVisibility).length === 0) delete newConfig.view_visible_users;
     else newConfig.view_visible_users = nextVisibility;
+  }
+  if (field === 'path' && existing.path && existing.path !== value) {
+    applyViewsOrderRename(newConfig, existing.path, value);
   }
   host._config = newConfig;
   host._fireConfigChanged(newConfig);

@@ -6,11 +6,12 @@
 // This ensures customElements.define() runs before HA's 5s timeout.
 // ====================================================================
 
+import './public-path'; // must stay first: sets the chunk path before any import()
 import type { HomeAssistant } from './types/homeassistant';
 import type { Simon42StrategyConfig } from './types/strategy';
 import type { LovelaceConfig, LovelaceViewConfig } from './types/lovelace';
 
-const STRATEGY_VERSION = '1.4.2'; // x-release-please-version
+const STRATEGY_VERSION = '1.5.0'; // x-release-please-version
 
 const DEBUG = new URLSearchParams(window.location.search).has('s42_debug');
 const T0 = performance.now();
@@ -65,10 +66,9 @@ class Simon42DashboardStrategy extends HTMLElement {
     const { getVisibleAreasFromHass } = await import('./utils/name-utils');
     const { localize } = await import('./utils/localize');
     const { withUnavailableEntitiesHidden } = await import('./utils/availability-utils');
-    const { applyViewVisibility } = await import('./utils/view-visibility');
     const { resolveCustomViews, insertCustomViews } = await import('./utils/custom-view-ref');
-    const { applyDesign } = await import('./utils/design');
     const { isUtilityViewEnabled } = await import('./utils/summary-view-utils');
+    const { finalizeViews } = await import('./utils/view-order');
     t('imports done');
 
     const getStrategy = (tag: string): any => customElements.get(tag);
@@ -231,9 +231,12 @@ class Simon42DashboardStrategy extends HTMLElement {
 
     t(`generate() done — ${generatedViews.length} views`);
 
+    // User-defined tab order (views_order) is applied last, over generated
+    // AND custom views — it takes precedence over after_view anchors. The
+    // editor's view list runs through the same ordering function.
     return {
       title: localize('dashboard.title'),
-      views: generatedViews.map((view) => applyViewVisibility(applyDesign(view, config), config)),
+      views: finalizeViews(generatedViews, config),
     };
   }
 

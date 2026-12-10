@@ -33,14 +33,15 @@ src/
 ├── cards/                           # LitElement custom cards (reactive, tile card pooling)
 │   ├── SummaryCard.ts               #   Reactive summary tiles (lights, covers, security, batteries, climate)
 │   ├── LightsGroupCard.ts           #   On/off light grouping (heading badges + tile card pool + floor grouping)
-│   └── CoversGroupCard.ts           #   Open/closed cover grouping (heading badges + tile card pool)
+│   ├── CoversGroupCard.ts           #   Open/closed cover grouping (heading badges + tile card pool)
+│   └── ClimateGroupCard.ts          #   One thermostat status group (heating/cooling/idle/off), live regrouping + card pool
 ├── views/                           # Specialized view strategies
 │   ├── RoomViewStrategy.ts          #   Room detail view (15+ device classes, Reolink + Aqara cameras)
 │   ├── LightsViewStrategy.ts        #   Light aggregation (optional floor grouping)
 │   ├── CoversViewStrategy.ts        #   Cover/blind aggregation
 │   ├── SecurityViewStrategy.ts      #   Security overview (locks, doors, windows, garages, smoke/gas detectors)
 │   ├── BatteriesViewStrategy.ts     #   Battery status (critical/low/ok)
-│   └── ClimateViewStrategy.ts       #   Climate/thermostat overview (heating/cooling/idle/off)
+│   └── ClimateViewStrategy.ts       #   Climate/thermostat overview: one ClimateGroupCard section per status
 └── editor/                          # Configuration UI (module split, #355)
     ├── StrategyEditor.ts            #   Host element: state, config plumbing, render() skeleton
     ├── editor-host.ts               #   StrategyEditorHost interface — the contract panels program against
@@ -177,6 +178,30 @@ npm run build-dev   # Development (source maps)
 npm run watch       # Dev + auto-rebuild on file changes
 ```
 
+## E2E Test
+
+`npm run test:e2e` runs the **already built** `dist/` in a real Home Assistant (Docker) and a real browser (Playwright/Chromium). It builds nothing itself and never touches `src/` or `dist/` (mounted read-only) — run `npm run build` first. It is not part of `npm test` (vitest only picks up `tests/**`).
+
+**CI:** `.github/workflows/e2e.yml` runs it on every pull request and push to `main`, once per layout (`hacs`, `marketplace`) in Chromium on `ubuntu-latest`: `npm ci` → `npm run build` → `docker pull` of the HA image → `npx playwright install --with-deps chromium` → `npm run test:e2e`. On failure the screenshots are uploaded as artifact `e2e-screenshots-<layout>`. No secrets needed, so fork PRs run it too. It is not a required check (repository rules unchanged); it tests against `home-assistant:stable`, so a new HA release can turn it red without a change in this repo.
+
+**Requirements:** a running Docker daemon (Colima is fine), the image `ghcr.io/home-assistant/home-assistant:stable` pulled locally, and Chromium (`npx playwright install chromium`, once). Colima only mounts paths below the home directory — the test mounts only repo files, so the worktree must live there.
+
+**What it does:** starts a throw-away container (`s42-e2e`, host port 18124), onboards through the API with a random password (never printed), seeds 2 floors / 6 areas (one without entities) with demo + template entities (light, light group, an integration light group that lists its members in `group_entities` like Zigbee2MQTT/ZHA/Hue groups, cover, climate, batteries incl. a low one and one in the Garage, window/door/garage-door contacts, radon sensors with and without `device_class`, a gas meter in m³, a device switch with a user-given name, lock, camera), saves a storage dashboard with the strategy and registers the resource. Then it opens **every generated view** by URL and fails on: error cards / `hui-warning`, the HA error screen, an unexpectedly empty view, ChunkLoadErrors, uncaught page errors, console errors or HTTP/network failures that come from the strategy (URL or message matches), or a missing "loaded" log line. Unrelated HA console noise is listed but does not fail. After the views, **fixture checks** (`e2e/lib/fixture-check.mjs`) assert what the community fixes must show: radon badges (#464), group members nested under the integration light group (#547), the garage-door badge only with its option (#506), the Garage battery in the area-grouped batteries view while the Garage is hidden (#507) and the user-given tile name without the device prefix (#564). Checks that need an option save it, then restore the stored config. Each was shown red against a build with its fix reverted.
+
+After the views it runs four **editor scenarios** (`e2e/lib/editor-check.mjs`) in the same browser, the way a user works (toolbar pencil → strategy editor dialog → Save), and fails on the same console/network errors:
+- **a) open editor:** the editor element is not defined before opening (lazy chunk), `simon42-dashboard-strategy-editor.<hash>.js` arrives with HTTP 200 on opening, the editor renders its panels.
+- **b) change options:** clock card off (Overview panel), battery summary off (Summaries panel), `light.kitchen_lights` hidden in area Kitchen (Areas panel) → Save → the stored config (WebSocket `lovelace/config`) contains all three, and after a reload the clock card, the battery summary card and every card mentioning the light are gone. Each check also runs before the change and must be true there, so a selector that never matches cannot pass.
+- **c) area order (#531):** drag the last area of the editor list onto the first (no order stored yet) → Save → stored order = shown order. Then a new area (`LATE_AREA`, "Pantry" with `light.ceiling_lights`) is created through the API, the editor reopened, the new area dragged to the top → Save → stored order, room-view order and overview area-card order (per floor) must match. Against a build without #558 both drags fail (the first lands at the wrong place, the new area does not move).
+- **d) custom badge order (#457):** two custom badges (`S42 Badge A`/`B`) are added through the Custom Badges panel → Save → stored config and overview badges (`hui-badge.config`) show A, B. Then the editor is reopened, B's drag handle dropped onto A → editor list, stored `custom_badges` and overview badge order must all be B, A. Against a build without #509 the drag handle is missing and the scenario fails.
+
+The drag uses real mouse events without intermediate `steps` (WebKit drops the `drop` event otherwise). Selectors go through shadow DOM via tag names, ids, `data-area-id`/`data-group`, `aria-expanded` and panel icons, never via translated text; the pencil button is found by its icon path (it has no id). Waits are conditions (config ready, route, DOM stable, element present, stored config matches), not fixed sleeps. Screenshots land in `e2e/screenshots/<layout>/` (gitignored), failed editor scenarios as `editor-<a|b|c|d>-failed.png`. A full run takes about a minute. The container is always removed at the end, and only that one.
+
+**Layouts** (users hit both; select with `E2E_LAYOUT`):
+- `hacs` (default): files served at `/hacsfiles/simon42-dashboard-strategy/` — plain HA has no such route, so the helper component `e2e/ha-config/custom_components/s42_e2e` registers it like HACS does.
+- `marketplace`: first install through the HA Marketplace, files in `<config>/www/community/simon42-dashboard-strategy/`, served as `/local/community/...`. HA keeps serving the old `/hacsfiles` path only if `www/community` already existed when the Marketplace integration was set up. So the test copies the files afterwards and checks that `/hacsfiles` answers 404, otherwise a hard-coded chunk path (#550/#552) would pass by accident.
+
+**Env vars:** `E2E_LAYOUT`, `E2E_BROWSER` (`chromium` default, `firefox`, `webkit` = Safari engine; install them with `npx playwright install <name>`), `S42_E2E_CONTAINER`, `S42_E2E_PORT`, `S42_E2E_IMAGE`, `S42_E2E_DIST` (test the `dist/` of another worktree), `E2E_KEEP=1` (leave the container running for debugging), `E2E_HEADED=1`. Test data lives in `e2e/ha-config/configuration.yaml` and `e2e/lib/fixtures.mjs`. Same Codacy rules as `src/` apply (function declarations, no `any`, no dynamic `obj[var]`).
+
 ## Codacy Pitfalls (CI blocks on "high" findings)
 
 - **No `const fn = () => ...` arrow function assignments** — Biome's Qwik rule false-positives on them ("Non-serializable expression must be wrapped with $(...)"). Use `function` declarations instead. Applies to src AND test files, and to **function-local** const arrows too, not just module level (hit repeatedly, latest in #336).
@@ -262,12 +287,13 @@ Area cards only receive `controls` that actually exist in the area (e.g. `['ligh
 **Why:** Without pre-filtering, each card must scan all entities itself — with many areas and entities, this causes massive load times on weak devices (tablets, wall panels). Check here first when investigating performance issues!
 
 ### Custom Cards: LitElement with Reactive willUpdate() (PERFORMANCE-CRITICAL)
-All custom cards (SummaryCard, LightsGroupCard, CoversGroupCard) use LitElement with `willUpdate(changedProps)` instead of the previous innerHTML rebuild pattern. This means:
+All custom cards (SummaryCard, LightsGroupCard, CoversGroupCard, ClimateGroupCard) use LitElement with `willUpdate(changedProps)` instead of the previous innerHTML rebuild pattern. This means:
 - HA calls `card.hass = ...` on **every** state change (any entity in the entire system) — this happens hundreds of times per minute
 - Without the reactive pattern, each card would rebuild its entire DOM on every `set hass()` call → massive performance problems
 - With `willUpdate()`, cards check whether relevant states actually changed and only re-render when needed
 - SummaryCard additionally caches relevant entity IDs (`_relevantEntityIds`) and only invalidates the cache on registry changes (`oldHass.entities !== this.hass.entities`)
-- LightsGroupCard and CoversGroupCard use tile card pooling (DOM elements are reused instead of recreated)
+- LightsGroupCard, CoversGroupCard and ClimateGroupCard use tile card pooling (DOM elements are reused instead of recreated)
+- ClimateGroupCard and the climate SummaryCard classify thermostats through the same module (`utils/climate-state-utils.ts`)
 
 **Why:** The migration from innerHTML to LitElement + willUpdate was extensive, but without this pattern the dashboard is unusable on weak devices (tablets, wall panels). Do not revert!
 

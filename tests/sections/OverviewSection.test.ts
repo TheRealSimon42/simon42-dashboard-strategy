@@ -130,6 +130,88 @@ describe('createOverviewSection', () => {
     });
   });
 
+  it('does not fall back to a scene activation timestamp when both favorite state options are disabled', () => {
+    const hass = makeHass({ entities: [{ entity_id: 'scene.goodnight', state: '2026-10-05T12:00:00+00:00' }] });
+    const config = {
+      favorite_entities: ['scene.goodnight'],
+      favorites_show_state: false,
+      favorites_hide_last_changed: true,
+    };
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const sceneTile = section?.cards?.find((card) => card.entity === 'scene.goodnight');
+
+    expect(sceneTile).toMatchObject({ type: 'tile', hide_state: true });
+    expect(sceneTile).not.toHaveProperty('state_content');
+  });
+
+  it('hides the state line of a light favorite when show_state is off and hide_last_changed is on', () => {
+    const hass = makeHass({ entities: [{ entity_id: 'light.kitchen', state: 'on' }] });
+    const config = {
+      favorite_entities: ['light.kitchen'],
+      favorites_show_state: false,
+      favorites_hide_last_changed: true,
+    };
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const lightTile = section?.cards?.find((card) => card.entity === 'light.kitchen');
+
+    expect(lightTile).toMatchObject({ type: 'tile', hide_state: true });
+    expect(lightTile).not.toHaveProperty('state_content');
+  });
+
+  it('treats the scene state as last_changed regardless of show_state', () => {
+    const hass = makeHass({
+      entities: [
+        { entity_id: 'scene.goodnight', state: '2026-10-05T12:00:00+00:00' },
+      ],
+    });
+    for (const showState of [false, true]) {
+      const config = {
+        favorite_entities: ['scene.goodnight'],
+        favorites_show_state: showState,
+        favorites_hide_last_changed: false,
+      };
+      Registry.initialize(hass, config);
+      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+
+      expect(section?.cards?.find((card) => card.entity === 'scene.goodnight')).toMatchObject({
+        type: 'tile',
+        state_content: ['state'],
+      });
+    }
+  });
+
+  it('hides the scene activation time when favorites_hide_last_changed is enabled', () => {
+    const hass = makeHass({ entities: [{ entity_id: 'scene.goodnight', state: '2026-10-05T12:00:00+00:00' }] });
+    const config = {
+      favorite_entities: ['scene.goodnight'],
+      favorites_show_state: true,
+      favorites_hide_last_changed: true,
+    };
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+
+    expect(section?.cards?.find((card) => card.entity === 'scene.goodnight')).toMatchObject({
+      type: 'tile',
+      hide_state: true,
+    });
+  });
+
+  it('passes covers_closed_position to the covers tile only when set (#549)', () => {
+    const hass = makeHass({});
+    Registry.initialize(hass, {});
+    function coversTile(config: Record<string, unknown>): Record<string, unknown> | undefined {
+      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+      return (section?.cards ?? [])
+        .filter((c) => c.type === 'horizontal-stack')
+        .flatMap((s) => (s.cards ?? []) as Record<string, unknown>[])
+        .find((t) => t.summary_type === 'covers');
+    }
+    expect(coversTile({})).not.toHaveProperty('closed_position');
+    expect(coversTile({ covers_closed_position: 12 })?.closed_position).toBe(12);
+  });
+
   it('passes hidden_areas to the lights/covers/climate tiles only with hide_hidden_areas_in_summaries (#428)', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
@@ -388,5 +470,31 @@ describe('maintenance tile hide-when-ok (#426, opt-in)', () => {
       maintenance_visible_users: ['admin'],
     });
     expect(standalone.at(0)?.visibility).toEqual([{ condition: 'user', users: ['admin'] }]);
+  });
+});
+
+describe('createOverviewSection clock_size (#520)', () => {
+  function clockCard(config: Record<string, unknown>): Record<string, unknown> | undefined {
+    const hass = makeHass({});
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    return section?.cards?.find((card) => card.type === 'clock') as Record<string, unknown> | undefined;
+  }
+
+  it('keeps clock_size small without the key (existing dashboards unchanged)', () => {
+    expect(clockCard({})).toMatchObject({ type: 'clock', clock_size: 'small' });
+    expect(clockCard({ alarm_entity: 'alarm_control_panel.home' })).toMatchObject({ clock_size: 'small' });
+  });
+
+  it('uses the configured clock_size, with and without alarm panel', () => {
+    expect(clockCard({ clock_size: 'large' })).toMatchObject({ type: 'clock', clock_size: 'large' });
+    expect(clockCard({ clock_size: 'medium', alarm_entity: 'alarm_control_panel.home' })).toMatchObject({
+      type: 'clock',
+      clock_size: 'medium',
+    });
+  });
+
+  it('falls back to small for values the HA clock card does not know', () => {
+    expect(clockCard({ clock_size: 'huge' })).toMatchObject({ clock_size: 'small' });
   });
 });

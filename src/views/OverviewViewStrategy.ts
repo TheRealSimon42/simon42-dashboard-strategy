@@ -11,7 +11,10 @@ import type { Simon42StrategyConfig, SectionKey, SectionOrderKey, CustomCard, He
 import { DEFAULT_SECTIONS_ORDER } from '../types/strategy';
 import { SECTION_META_BY_KEY, isSectionHiddenByConfig } from '../sections/section-registry';
 import { localize } from '../utils/localize';
-import { validateCustomSections, buildCustomSection } from '../sections/CustomSections';
+import { validateCustomSections, buildCustomSectionBlocks } from '../sections/CustomSections';
+// Registers custom:simon42-stacked-section (emitted by buildCustomSectionBlocks).
+// Loaded with this chunk, not from the entry, so the entry file stays small.
+import '../sections/StackedSection';
 import type {
   LovelaceViewConfig,
   LovelaceSectionConfig,
@@ -83,6 +86,21 @@ function renderCustomCards(cards: CustomCard[]): LovelaceCardConfig[] {
   return result;
 }
 
+/** custom_cards entry placed at the start of its built-in section (#514). */
+function isTopCard(card: CustomCard): boolean {
+  return card.position === 'top';
+}
+
+/**
+ * Inserts cards at the start of a section — below its leading heading, if
+ * it has one (#514). Used for position: top on built-in sections.
+ */
+function insertAtSectionTop(section: LovelaceSectionConfig, cards: LovelaceCardConfig[]): void {
+  if (!section.cards || cards.length === 0) return;
+  const index = section.cards.at(0)?.type === 'heading' ? 1 : 0;
+  section.cards.splice(index, 0, ...cards);
+}
+
 /**
  * Precomputed inputs shared by all section builders — assembled once per
  * generate() run, then handed to each SECTION_BUILDERS entry.
@@ -113,8 +131,14 @@ type SectionBuilder = (ctx: SectionBuildContext) => LovelaceSectionConfig | Love
 // unknown key, so a registry entry without a builder (or vice versa)
 // is a compile error, not a silently empty section.
 const SECTION_BUILDER_IMPL: Record<SectionKey, SectionBuilder> = {
-  overview: ({ hass, config, someSensorId }) =>
-    createOverviewSection({ someSensorId, showSearchCard: config.show_search_card === true, config, hass }),
+  overview: ({ hass, config, someSensorId, customCardsBySection }) =>
+    createOverviewSection({
+      someSensorId,
+      showSearchCard: config.show_search_card === true,
+      config,
+      hass,
+      topCards: renderCustomCards((customCardsBySection.get('overview') || []).filter(isTopCard)),
+    }),
   custom_cards: ({ config, customCardsBySection, hiddenHeadings }) =>
     createCustomCardsSection(
       customCardsBySection.get('custom_cards') || [],
@@ -147,20 +171,29 @@ const SECTION_BUILDER_IMPL: Record<SectionKey, SectionBuilder> = {
       config.show_energy_distribution_card !== false,
       hiddenHeadings.has('energy')
     ),
-  plants: ({ hass, config }) => createPlantsSection(hass, config.show_plants_section === true),
-  agenda: ({ hass, config }) =>
-    createAgendaSection(hass, config.show_agenda_section === true, config.agenda_calendar_entities),
-  todos: ({ hass, config }) =>
+  plants: ({ hass, config, hiddenHeadings }) =>
+    createPlantsSection(hass, config.show_plants_section === true, hiddenHeadings.has('plants')),
+  agenda: ({ hass, config, hiddenHeadings }) =>
+    createAgendaSection(
+      hass,
+      config.show_agenda_section === true,
+      config.agenda_calendar_entities,
+      hiddenHeadings.has('agenda')
+    ),
+  todos: ({ hass, config, hiddenHeadings }) =>
     createTodosSection(
       hass,
       config.show_todos_section === true,
       config.todos_entities,
-      false,
+      hiddenHeadings.has('todos'),
       config.hide_completed_todos === true
     ),
-  persons: ({ hass, config }) => createPersonsSection(hass, config.show_persons_section === true),
-  vacuums: ({ hass, config }) => createVacuumsSection(hass, config.show_vacuums_section === true),
-  maintenance: ({ hass, config }) => createMaintenanceSection(hass, config.show_maintenance_section === true),
+  persons: ({ hass, config, hiddenHeadings }) =>
+    createPersonsSection(hass, config.show_persons_section === true, hiddenHeadings.has('persons')),
+  vacuums: ({ hass, config, hiddenHeadings }) =>
+    createVacuumsSection(hass, config.show_vacuums_section === true, hiddenHeadings.has('vacuums')),
+  maintenance: ({ hass, config, hiddenHeadings }) =>
+    createMaintenanceSection(hass, config.show_maintenance_section === true, hiddenHeadings.has('maintenance')),
 };
 
 // Map wrapper for dynamic key lookup (avoids obj[variable] access)
@@ -273,7 +306,7 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
       const builderResult = builder
         ? builder(ctx)
         : customSection
-          ? buildCustomSection(customSection, assignedCount > 0)
+          ? buildCustomSectionBlocks(customSection, renderCustomCards(customCardsBySection.get(key) || []))
           : null;
       // Auto-hide builders return null (or an empty array) when there is
       // nothing to show — but custom cards assigned to that section via
@@ -298,17 +331,23 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
         }
       }
       overviewSections.push(...built);
-      // Append custom cards assigned to this section (skip 'custom_cards' — handled by createCustomCardsSection)
-      if (key !== 'custom_cards') {
+      // Custom sections already include their assigned cards (before any dynamic strategy).
+      // Built-in sections still need their assigned cards placed here:
+      // position: top at the start of the first block, everything else
+      // appended to the last block (handles array sections like areas).
+      if (key !== 'custom_cards' && builder) {
         const assigned = customCardsBySection.get(key);
         if (assigned && assigned.length > 0) {
-          const extraCards = renderCustomCards(assigned);
-          if (extraCards.length > 0) {
-            // Append to the last section added (handles array sections like areas)
-            const lastSection = overviewSections[overviewSections.length - 1];
-            if (lastSection.cards) {
-              lastSection.cards.push(...extraCards);
-            }
+          // The overview builder already placed its top cards before the
+          // summaries — unless it auto-hid and we fell back to the anchor.
+          const topDone = key === 'overview' && !builderEmpty;
+          const topCards = topDone ? [] : renderCustomCards(assigned.filter(isTopCard));
+          const bottomCards = renderCustomCards(assigned.filter((card) => !isTopCard(card)));
+          const firstSection = built.at(0);
+          if (firstSection) insertAtSectionTop(firstSection, topCards);
+          const lastSection = built.at(-1);
+          if (lastSection?.cards && bottomCards.length > 0) {
+            lastSection.cards.push(...bottomCards);
           }
         }
       }

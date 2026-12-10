@@ -37,6 +37,8 @@ export interface RefDashboardOption {
   /** Dashboard url_path ('lovelace' sentinel = default dashboard). */
   url_path: string;
   title: string;
+  /** Sidebar icon of the dashboard (not set for the default dashboard). */
+  icon?: string;
   views: Array<{ path?: string; title?: string; icon?: string; index: number }>;
 }
 
@@ -59,6 +61,8 @@ export interface StrategyEditorHost {
   _lightFavSearch: string;
   _maintenanceIgnoredEntitySearch: string;
   _maintenanceIgnoredDeviceSearch: string;
+  _batteryIgnoredEntitySearch: string;
+  _batteryIgnoredDeviceSearch: string;
 
   // -- Caches / drag handles ---------------------------------------------
   _areaEntitiesCache: Map<string, AreaEntitiesCacheEntry>;
@@ -68,6 +72,8 @@ export interface StrategyEditorHost {
   _draggedElement: HTMLElement | null;
   _sectionDraggedElement: HTMLElement | null;
   _stackDraggedElement: HTMLElement | null;
+  /** Dragged row in the views order panel (views_order). */
+  _viewDraggedElement: HTMLElement | null;
   _entityDraggedId: string | null;
 
   /** Shadow root of the host element (LitElement render root). */
