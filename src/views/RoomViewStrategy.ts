@@ -12,7 +12,10 @@ import type {
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
 import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '../types/strategy';
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
+import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
+// Registers custom:simon42-stacked-section (emitted by buildAreaCustomSections).
+import '../sections/StackedSection';
 import { Registry } from '../Registry';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
 import { localize } from '../utils/localize';
@@ -22,6 +25,7 @@ import {
   applyBadgeGroupOptions,
   isDefaultShowName,
   isEnergyBlockSensor,
+  isRadonSensor,
   isWindowContactDeviceClass,
   resolveShowName,
   selectBadgeEntitiesOfType,
@@ -30,6 +34,7 @@ import {
 import { isRelayOpeningSensor } from '../utils/entity-filter';
 import { buildCoverControlBadges } from '../utils/cover-controls';
 import { densePlacement } from '../utils/view-builder';
+import { tileStateContentOptions } from '../utils/tile-state-content';
 
 // HA supported_features bitmask values
 const FAN_SET_SPEED = 1;
@@ -161,15 +166,16 @@ function buildRoomPinTile(
   hass: HomeAssistant
 ): (e: string) => LovelaceCardConfig {
   return (e: string): LovelaceCardConfig => {
-    const pinStateContent: string[] = [];
-    if (config.room_pins_show_state === true) pinStateContent.push('state');
-    if (config.room_pins_hide_last_changed !== true) pinStateContent.push('last_changed');
     return {
       type: 'tile',
       entity: e,
       name: stripAreaName(e, area, hass),
       vertical: false,
-      ...(pinStateContent.length > 0 ? { state_content: pinStateContent } : {}),
+      ...tileStateContentOptions(
+        config.room_pins_show_state === true,
+        config.room_pins_hide_last_changed === true,
+        e.split('.')[0]
+      ),
     };
   };
 }
@@ -265,6 +271,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       pm10: [],
       co2: [],
       voc: [],
+      radon: [],
       motion: [],
       occupancy: [],
       illuminance: [],
@@ -273,6 +280,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       battery: [],
       window: [],
       door: [],
+      garage_door: [],
       smoke: [],
       gas: [],
       heat: [],
@@ -281,6 +289,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     // Main categorization loop — use pre-filtered visible entities from Registry
     // (no hidden, no_dboard, config/diagnostic, config-hidden)
     const visibleEntities = Registry.getVisibleEntitiesForArea(area.area_id);
+
+    // User-given entity names (#540): one registry lookup before the tiles get their names
+    await primeUserEntityNames(hass, [
+      ...visibleEntities.map((entity) => entity.entity_id),
+      ...getAreasRoomPins(dashboardConfig, area),
+    ]);
 
     // UPS/USV block (opt-in): detected devices are rendered as their own
     // per-device section; their entities leave the normal categorization.
@@ -404,6 +418,10 @@ class Simon42ViewRoomStrategy extends HTMLElement {
           sensorEntities.absolute_humidity.push(entityId);
           continue;
         }
+        if (isRadonSensor(deviceClass, unit)) {
+          sensorEntities.radon.push(entityId);
+          continue;
+        }
         if (deviceClass === 'pm1' || entityId.includes('pm_1') || /(^|_)pm1($|_)/.test(entityId)) {
           sensorEntities.pm1.push(entityId);
           continue;
@@ -448,6 +466,10 @@ class Simon42ViewRoomStrategy extends HTMLElement {
         }
         if (deviceClass === 'door') {
           sensorEntities.door.push(entityId);
+          continue;
+        }
+        if (deviceClass === 'garage_door') {
+          sensorEntities.garage_door.push(entityId);
           continue;
         }
         if (deviceClass === 'smoke') {
@@ -528,6 +550,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       [sensorEntities.pm10, 'pm10'],
       [sensorEntities.co2, 'carbon_dioxide'],
       [sensorEntities.voc, 'volatile_organic_compounds'],
+      [sensorEntities.radon, 'radon'],
       [sensorEntities.illuminance, 'illuminance'],
       [sensorEntities.battery, 'battery'],
       [sensorEntities.motion, 'motion'],
@@ -540,10 +563,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     ];
     // Default: one badge per sensor type. When the user explicitly
     // curated a type in the editor (badges.hidden touches it), all
-    // still-selected sensors of that type render (#396).
+    // still-selected sensors of that type render (#396); sensors ticked
+    // in the editor (badges.selected) render as well (#534).
     const hiddenBadgeSet = new Set<string>(badgeOpts?.hidden ?? []);
+    const selectedBadgeSet = new Set<string>(badgeOpts?.selected ?? []);
     for (const [entities, colorKey] of singleTypes) {
-      for (const entityId of selectBadgeEntitiesOfType(entities, hiddenBadgeSet)) {
+      for (const entityId of selectBadgeEntitiesOfType(entities, hiddenBadgeSet, selectedBadgeSet)) {
         addCandidate(entityId, colorKey);
       }
     }
@@ -553,6 +578,9 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     }
     if (dashboardConfig.show_door_contacts_in_rooms !== false) {
       for (const id of sensorEntities.door) addCandidate(id, 'door', 'door');
+    }
+    if (dashboardConfig.show_garage_door_contacts_in_rooms === true) {
+      for (const id of sensorEntities.garage_door) addCandidate(id, 'garage_door', 'garage_door');
     }
 
     // badges.hidden / badges.additional apply ONLY here — the Registry
@@ -801,7 +829,9 @@ class Simon42ViewRoomStrategy extends HTMLElement {
             heading_label: localize('room.lighting'),
             heading_icon: 'mdi:lightbulb',
             area,
-            default_expanded: true,
+            // Room views start nested groups open; the opt-in starts them
+            // closed like the lights view does (#544)
+            default_expanded: dashboardConfig.nested_light_groups_collapsed_in_rooms !== true,
             nested_groups: dashboardConfig.nested_light_groups === true,
             sort_by: dashboardConfig.lights_sort_by,
           },
@@ -937,6 +967,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
 
     // Switches & plugs — by default part of the Misc section below;
     // opt-in own combined section via show_switches_section_in_rooms (#376).
+    // switches_read_only_in_rooms (#542): tap, icon tap and hold do nothing,
+    // the tile only shows the state. Display logic, not access control.
+    const switchesReadOnly = dashboardConfig.switches_read_only_in_rooms === true;
+    const readOnlyActions = switchesReadOnly
+      ? { tap_action: { action: 'none' }, icon_tap_action: { action: 'none' }, hold_action: { action: 'none' } }
+      : {};
     const switchCards: LovelaceCardConfig[] = [];
     for (const e of roomEntities.switches)
       switchCards.push({
@@ -945,6 +981,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
         name: stripAreaName(e, area, hass),
         vertical: false,
         state_content: 'last_changed',
+        ...readOnlyActions,
       });
 
     const ownSwitchSection = dashboardConfig.show_switches_section_in_rooms === true;

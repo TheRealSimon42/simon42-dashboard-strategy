@@ -22,10 +22,11 @@ import type {
   WeatherPresentation,
   HeadingKey,
 } from '../../types/strategy';
+import { ALL_HEADING_KEYS } from '../../types/strategy';
 import { SECTION_META_BY_KEY, isSectionHiddenByConfig } from '../../sections/section-registry';
 import { customSectionHasCards } from '../../sections/CustomSections';
 import { localize } from '../../utils/localize';
-import { getWeatherEntities, getPowerSensorEntities } from '../entity-options';
+import { getCalendarEntities, getWeatherEntities, getPowerSensorEntities } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 
 function updateSectionsOrder(host: StrategyEditorHost, newOrder: SectionOrderKey[]): void {
@@ -76,6 +77,40 @@ function setWeatherPresentation(host: StrategyEditorHost, presentation: WeatherP
   host._fireConfigChanged(newConfig);
 }
 
+/**
+ * Toggle one agenda calendar. All calendars selected = key removed, so the
+ * default stays "all" and calendars added later show up automatically.
+ * Exported for tests.
+ */
+export function agendaCalendarsChanged(
+  host: StrategyEditorHost,
+  entityId: string,
+  checked: boolean,
+  availableEntityIds: string[]
+): void {
+  const configured = host._config.agenda_calendar_entities;
+  const selectedEntityIds =
+    Array.isArray(configured) && configured.length > 0
+      ? configured.filter((id) => availableEntityIds.includes(id))
+      : availableEntityIds;
+  const selected = new Set(selectedEntityIds);
+
+  if (checked) {
+    selected.add(entityId);
+  } else {
+    selected.delete(entityId);
+  }
+
+  const newConfig: Simon42StrategyConfig = { ...host._config };
+  if (selected.size === availableEntityIds.length) {
+    delete newConfig.agenda_calendar_entities;
+  } else {
+    newConfig.agenda_calendar_entities = availableEntityIds.filter((id) => selected.has(id));
+  }
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
 export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResult {
   const order = host._getSectionsOrder();
   const energyLinkDashboard = host._config.energy_link_dashboard !== false;
@@ -96,6 +131,14 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
   const powerBadgeEntity = host._config.power_badge_entity || '';
   const powerSensorEntities = getPowerSensorEntities(host._hass);
   const hideCompletedTodos = host._config.hide_completed_todos === true;
+  const calendarEntities = getCalendarEntities(host._hass, host._config);
+  const availableCalendarIds = calendarEntities.map((entity) => entity.entity_id);
+  const configuredCalendarIds = host._config.agenda_calendar_entities;
+  const selectedCalendarIds =
+    Array.isArray(configuredCalendarIds) && configuredCalendarIds.length > 0
+      ? new Set(configuredCalendarIds)
+      : new Set(availableCalendarIds);
+  const selectedCalendarCount = availableCalendarIds.filter((id) => selectedCalendarIds.has(id)).length;
 
   return html`
       <div class="description" style="margin-left: 0; margin-bottom: 12px;">
@@ -239,6 +282,30 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
                 : nothing
             }
             ${
+              key === 'agenda' && host._config.show_agenda_section === true
+                ? html`
+              <div class="section-order-sub" style="display: block;">
+                <div class="description" style="margin-left: 0;">${localize('editor.agenda_calendar_entities_desc')}</div>
+                ${
+                  calendarEntities.length > 0
+                    ? calendarEntities.map(
+                        (entity) => html`
+                    ${host._renderCheckbox(
+                      `agenda-calendar-${entity.entity_id}`,
+                      entity.name,
+                      selectedCalendarIds.has(entity.entity_id),
+                      (checked) => agendaCalendarsChanged(host, entity.entity_id, checked, availableCalendarIds),
+                      selectedCalendarIds.has(entity.entity_id) && selectedCalendarCount === 1
+                    )}
+                  `
+                      )
+                    : html`<div class="description" style="margin-left: 0;">${localize('editor.no_calendar_entities')}</div>`
+                }
+              </div>
+            `
+                : nothing
+            }
+            ${
               key === 'todos' && host._config.show_todos_section === true
                 ? html`
               <div class="section-order-sub">
@@ -265,9 +332,7 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
           <div class="description" style="margin-left: 0; margin-bottom: 8px;">
             ${localize('editor.hide_section_headings_desc')}
           </div>
-          ${(
-            ['overview', 'summaries', 'favorites', 'custom_cards', 'areas', 'areas_other', 'weather', 'energy'] as const
-          ).map(
+          ${ALL_HEADING_KEYS.map(
             (hk) => html`
             <div class="form-row">
               <input type="checkbox" id="hide-heading-${hk}"
@@ -352,7 +417,7 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
   `;
 }
 
-function toggleHiddenHeading(host: StrategyEditorHost, key: HeadingKey, hide: boolean): void {
+export function toggleHiddenHeading(host: StrategyEditorHost, key: HeadingKey, hide: boolean): void {
   const current = new Set<HeadingKey>(host._config.hidden_section_headings || []);
   if (hide) {
     current.add(key);

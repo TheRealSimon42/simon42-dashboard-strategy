@@ -33,7 +33,13 @@ export type HeadingKey =
   | 'areas'
   | 'areas_other'
   | 'weather'
-  | 'energy';
+  | 'energy'
+  | 'plants'
+  | 'agenda'
+  | 'todos'
+  | 'persons'
+  | 'vacuums'
+  | 'maintenance';
 
 export const ALL_HEADING_KEYS: HeadingKey[] = [
   'overview',
@@ -44,6 +50,12 @@ export const ALL_HEADING_KEYS: HeadingKey[] = [
   'areas_other',
   'weather',
   'energy',
+  'plants',
+  'agenda',
+  'todos',
+  'persons',
+  'vacuums',
+  'maintenance',
 ];
 
 // -- Stack Ordering (per-area room view) ------------------------------
@@ -140,6 +152,7 @@ export interface Simon42StrategyConfig {
   // group_covers_by_floors is also on). Gives bare cover names ("Window") their
   // area context like the security view (#406)
   show_clock_card?: boolean; // default: true
+  clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true
   show_light_view?: boolean; // default: false — keep the /lights view
   // available even when show_light_summary is off (#391, battery pattern)
@@ -149,6 +162,9 @@ export interface Simon42StrategyConfig {
   // group_lights_by_floors is also on). Gives bare light names their area
   // context like the security view (#406)
   nested_light_groups?: boolean; // default: false
+  nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
+  // nested light groups collapsed in room views too (the lights view already
+  // starts them collapsed). Only matters with nested_light_groups (#544)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
@@ -188,6 +204,9 @@ export interface Simon42StrategyConfig {
   show_climate_summary?: boolean; // default: false
   show_climate_view?: boolean; // default: false — keep the /climate view
   // available even when show_climate_summary is off (#391, battery pattern)
+  group_climate_by_areas?: boolean; // default: false — group thermostats by
+  // area inside each status section (heating/cooling/idle/off): area
+  // sub-headings (tap → room view) plus a trailing "no area" bucket (#467)
   show_camera_view?: boolean; // default: false — opt-in CCTV view (/cameras):
   // one block per camera device with spotlight tile, Reolink PTZ pad,
   // recordings deep-link and optional LLM Vision event timelines
@@ -232,6 +251,11 @@ export interface Simon42StrategyConfig {
   // per-area camera filter
   hide_mobile_app_batteries?: boolean; // default: false
   hide_battery_notes_entities?: boolean; // default: false
+  battery_ignored_entities?: string[]; // default: [] — battery entity ids left
+  // out of the batteries tile/view AND the maintenance tile/view (critical
+  // batteries). Same shared collector (getBatteryEntities), so all four agree
+  battery_ignored_devices?: string[]; // default: [] — same for whole devices
+  // (device ids, incl. child devices)
   battery_critical_threshold?: number; // default: 20
   battery_low_threshold?: number; // default: 50
   show_area_in_battery_view?: boolean; // default: false
@@ -243,6 +267,7 @@ export interface Simon42StrategyConfig {
   show_locks_in_rooms?: boolean; // default: false
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
+  switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
@@ -252,6 +277,7 @@ export interface Simon42StrategyConfig {
   camera_live_toggle?: boolean; // default: false — wrapper card with play/stop button instead of the classic picture cards
   show_window_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide window contact badges)
   show_door_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide door contact badges)
+  show_garage_door_contacts_in_rooms?: boolean; // default: false (opt-in — garage door contact badges, device_class garage_door)
   show_switches_on_areas?: boolean; // default: false
   area_display_type?: AreaDisplayType; // default: compact
   show_alerts_on_areas?: boolean; // default: false
@@ -322,6 +348,7 @@ export interface Simon42StrategyConfig {
   summaries_columns?: 2 | 4; // default: 2
   hidden_section_headings?: HeadingKey[]; // default: []
   dense_section_placement?: boolean; // default: false — fill grid gaps in all generated sections views
+  overview_max_columns?: number; // default: 3 — max section columns of the overview (1..10)
 
   // Favorites display
   favorites_show_state?: boolean; // default: false
@@ -391,6 +418,7 @@ export interface GroupOptions {
   additional?: string[]; // Extra entities to include (used by badges group)
   names_visible?: string[]; // Override show_name to true (used by badges group)
   names_hidden?: string[]; // Override show_name to false (used by badges group)
+  selected?: string[]; // Auto-detected sensors explicitly ticked in the editor (badges group, #534)
   [key: string]: unknown;
 }
 
@@ -486,6 +514,11 @@ export interface CustomCard {
   /** Target section where this card appears (default: 'custom_cards').
    *  Accepts built-in SectionKeys AND user-defined custom_sections[].key. */
   target_section?: SectionOrderKey;
+  /** Placement inside a built-in target section (#514): 'top' puts the card
+   *  at the start of the section (overview: directly before the summaries),
+   *  'bottom' (default) appends it. Ignored for the custom_cards section and
+   *  for custom_sections. */
+  position?: 'top' | 'bottom';
   /** Raw YAML string entered by the user in the editor */
   yaml?: string;
   /** Parsed Lovelace card config (generated from yaml) */
@@ -583,6 +616,7 @@ export interface SensorEntities {
   pm10: string[];
   co2: string[];
   voc: string[];
+  radon: string[];
   motion: string[];
   occupancy: string[];
   illuminance: string[];
@@ -591,6 +625,7 @@ export interface SensorEntities {
   battery: string[];
   window: string[];
   door: string[];
+  garage_door: string[];
   smoke: string[];
   gas: string[];
   heat: string[];

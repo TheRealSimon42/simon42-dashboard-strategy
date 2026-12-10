@@ -7,7 +7,12 @@ import type { HomeAssistant, HassEntity } from '../types/homeassistant';
 import { Registry } from '../Registry';
 import { trackHassUpdate, debugLog, timeStart, timeEnd } from '../utils/debug';
 import { localize } from '../utils/localize';
-import { getBatteryEntities, isRelayOpeningSensor, SECURITY_EXCLUDED_PLATFORMS } from '../utils/entity-filter';
+import {
+  getBatteryEntities,
+  isRelayOpeningSensor,
+  notExcludedFromSecurity,
+  SECURITY_EXCLUDED_PLATFORMS,
+} from '../utils/entity-filter';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { buildMaintenanceScan, countMaintenanceItems, type MaintenanceScan } from '../utils/maintenance-utils';
 import { countActiveClimateEntities } from '../utils/summary-view-utils';
@@ -26,6 +31,8 @@ interface SummaryCardConfig {
   summary_type: SummaryType;
   hide_mobile_app_batteries?: boolean;
   hide_battery_notes_entities?: boolean;
+  battery_ignored_entities?: string[];
+  battery_ignored_devices?: string[];
   battery_critical_threshold?: number;
   hide_unavailable_entities?: boolean;
   // maintenance type only: ignore list for the unavailable scan (#395)
@@ -203,9 +210,9 @@ class Simon42SummaryCard extends LitElement {
         break;
 
       case 'security': {
-        const lockIds = Registry.getVisibleEntityIdsForDomain('lock');
-        const coverIds = Registry.getVisibleEntityIdsForDomain('cover');
-        const binarySensorIds = Registry.getVisibleEntityIdsForDomain('binary_sensor');
+        const lockIds = Registry.getVisibleEntityIdsForDomain('lock').filter(notExcludedFromSecurity);
+        const coverIds = Registry.getVisibleEntityIdsForDomain('cover').filter(notExcludedFromSecurity);
+        const binarySensorIds = Registry.getVisibleEntityIdsForDomain('binary_sensor').filter(notExcludedFromSecurity);
 
         result = [];
         for (const id of lockIds) {

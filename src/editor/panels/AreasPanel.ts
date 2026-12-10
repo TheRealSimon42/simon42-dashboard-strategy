@@ -39,6 +39,13 @@ import { findUpsEntityGroups } from '../../views/RoomViewStrategy';
 import { stateFor } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 import { setAreaDisplayTypeOverride, setGlobalAreaDisplayType } from '../area-display-options';
+import {
+  describeBadgeCandidates,
+  renderedBadgeCandidates,
+  setAreaBadgeOptions,
+  setBadgeCandidatesSelected,
+} from '../badge-selection';
+import { moveArea, resolveAreaOrder } from '../area-order';
 import { renderStackOrderPanel } from './StackOrderPanel';
 import { deviceLookupFromRecord, getEffectiveDeviceAreaId } from '../../utils/device-utils';
 
@@ -62,6 +69,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   const showLocksInRooms = host._config.show_locks_in_rooms === true;
   const showVacuumsSectionInRooms = host._config.show_vacuums_section_in_rooms === true;
   const showSwitchesSectionInRooms = host._config.show_switches_section_in_rooms === true;
+  const switchesReadOnlyInRooms = host._config.switches_read_only_in_rooms === true;
   const showAutomationsInRooms = host._config.show_automations_in_rooms === true;
   const showScriptsInRooms = host._config.show_scripts_in_rooms === true;
   const showUpsInRooms = host._config.show_ups_in_rooms === true;
@@ -69,6 +77,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   // Window / opening / door contact badges default to visible — read as opt-out (!== false).
   const showWindowContactsInRooms = host._config.show_window_contacts_in_rooms !== false;
   const showDoorContactsInRooms = host._config.show_door_contacts_in_rooms !== false;
+  const showGarageDoorContactsInRooms = host._config.show_garage_door_contacts_in_rooms === true;
   const showCamerasInRooms = host._config.show_cameras_in_rooms !== false;
   const showCoverControlsInRooms = host._config.show_cover_controls_in_rooms !== false;
   const useDefaultAreaSort = host._config.use_default_area_sort === true;
@@ -155,6 +164,14 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
       <div class="description">${localize('editor.show_switches_section_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
+        'switches-read-only-in-rooms',
+        localize('editor.switches_read_only_in_rooms'),
+        switchesReadOnlyInRooms,
+        (checked) => host._toggleChanged('switches_read_only_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.switches_read_only_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
         'show-automations-in-rooms',
         localize('editor.show_automations_in_rooms'),
         showAutomationsInRooms,
@@ -204,6 +221,17 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
         }
       )}
       <div class="description">${localize('editor.show_door_contacts_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
+        'show-garage-door-contacts-in-rooms',
+        localize('editor.show_garage_door_contacts_in_rooms'),
+        showGarageDoorContactsInRooms,
+        (checked) => {
+          host._toggleChanged('show_garage_door_contacts_in_rooms', checked, false);
+          refreshAllAreaCaches(host);
+        }
+      )}
+      <div class="description">${localize('editor.show_garage_door_contacts_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
         'show-cameras-in-rooms',
@@ -326,14 +354,9 @@ function renderAreaItems(
     return html`<div class="empty-state">${localize('editor.no_areas')}</div>`;
   }
 
-  // Sort areas by configured order
-  const sortedAreas = [...allAreas].sort((a, b) => {
-    const orderA = areaOrder.indexOf(a.area_id);
-    const orderB = areaOrder.indexOf(b.area_id);
-    const effectiveA = orderA !== -1 ? orderA : 9999 + allAreas.indexOf(a);
-    const effectiveB = orderB !== -1 ? orderB : 9999 + allAreas.indexOf(b);
-    return effectiveA - effectiveB;
-  });
+  // Same order the drag & drop handler works on
+  const order = resolveAreaOrder(allAreas, areaOrder);
+  const sortedAreas = [...allAreas].sort((a, b) => order.indexOf(a.area_id) - order.indexOf(b.area_id));
 
   return sortedAreas.map((area) => {
     const isHidden = hiddenAreas.includes(area.area_id);
@@ -573,7 +596,6 @@ function renderAreaEntities(
               badgeCandidates,
               additionalBadges,
               availableEntities,
-              hiddenEntities,
               defaultShowNames,
               namesVisible,
               namesHidden,
@@ -591,7 +613,6 @@ function renderBadgeGroup(
   badgeCandidates: string[],
   additionalBadges: string[],
   availableEntities: Array<{ entity_id: string; name: string }>,
-  hiddenEntities: Record<string, string[]>,
   defaultShowNames: Set<string>,
   namesVisible: string[],
   namesHidden: string[],
@@ -602,9 +623,14 @@ function renderBadgeGroup(
   const totalCount = badgeCandidates.length + additionalBadges.length;
   if (totalCount === 0) return html``;
 
-  const hiddenInBadges = (Reflect.get(hiddenEntities, 'badges') as string[] | undefined) || [];
-  const allHidden = badgeCandidates.length > 0 && badgeCandidates.every((e) => hiddenInBadges.includes(e));
-  const someHidden = badgeCandidates.some((e) => hiddenInBadges.includes(e)) && !allHidden;
+  // A checkbox is ticked when the room view renders the badge: one badge
+  // per sensor type unless the user ticked more (#396, #534).
+  const renderedBadges = renderedBadgeCandidates(
+    describeBadgeCandidates(badgeCandidates, hass, host._config),
+    badgeOptionsFor(host._config, areaId)
+  );
+  const allHidden = badgeCandidates.length > 0 && badgeCandidates.every((e) => !renderedBadges.has(e));
+  const someHidden = badgeCandidates.some((e) => !renderedBadges.has(e)) && !allHidden;
 
   const namesVisibleSet = new Set(namesVisible);
   const namesHiddenSet = new Set(namesHidden);
@@ -628,7 +654,7 @@ function renderBadgeGroup(
           @change=${(e: Event) => {
             e.stopPropagation();
             const checked = (e.target as HTMLInputElement).checked;
-            groupVisibilityChanged(host, areaId, 'badges', checked, badgeCandidates);
+            badgeSelectionChanged(host, areaId, badgeCandidates, checked);
           }} />
         <ha-icon icon="mdi:checkbox-multiple-blank-circle"></ha-icon>
         <span class="group-name">${localize('editor.domain_badges')}</span>
@@ -648,14 +674,14 @@ function renderBadgeGroup(
             ${badgeCandidates.map((entityId) => {
               const stateObj = stateFor(hass, entityId);
               const name = stateObj?.attributes.friendly_name || entityId.split('.')[1].replace(/_/g, ' ');
-              const isHidden = hiddenInBadges.includes(entityId);
+              const isHidden = !renderedBadges.has(entityId);
               const showName = isNameShown(entityId);
 
               return html`
                 <div class="entity-item">
                   <input type="checkbox" class="entity-checkbox"
                     ?checked=${!isHidden}
-                    @change=${(e: Event) => entityVisibilityChanged(host, areaId, 'badges', entityId, (e.target as HTMLInputElement).checked)} />
+                    @change=${(e: Event) => badgeSelectionChanged(host, areaId, [entityId], (e.target as HTMLInputElement).checked)} />
                   <span class="entity-name">${name}</span>
                   <input type="checkbox" class="badge-name-checkbox"
                     ?checked=${showName}
@@ -1145,6 +1171,36 @@ function updateEntityConfig(host: StrategyEditorHost, areaId: string, group: str
   refreshAreaCache(host, areaId);
 }
 
+function badgeOptionsFor(config: Simon42StrategyConfig, areaId: string): GroupOptions | undefined {
+  const groups = areaOptionsFor(config, areaId)?.groups_options;
+  return groups ? (Reflect.get(groups, 'badges') as GroupOptions | undefined) : undefined;
+}
+
+/** Tick/untick auto-detected badge candidates so the room view renders exactly the ticked ones (#534). */
+function badgeSelectionChanged(
+  host: StrategyEditorHost,
+  areaId: string,
+  entityIds: string[],
+  isSelected: boolean
+): void {
+  if (!host._hass) return;
+  const candidates = describeBadgeCandidates(
+    getAreaBadgeCandidates(areaId, host._hass, host._config),
+    host._hass,
+    host._config
+  );
+  const newBadgeOptions = setBadgeCandidatesSelected(
+    badgeOptionsFor(host._config, areaId),
+    candidates,
+    entityIds,
+    isSelected
+  );
+  const newConfig = setAreaBadgeOptions(host._config, areaId, newBadgeOptions);
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+  refreshAreaCache(host, areaId);
+}
+
 function badgeAdditionalChanged(host: StrategyEditorHost, areaId: string, entityId: string, isAdd: boolean): void {
   const currentAreaOptions = areaOptionsFor(host._config, areaId) || {};
   const currentGroupsOptions = currentAreaOptions.groups_options || {};
@@ -1333,23 +1389,13 @@ function handleDrop(host: StrategyEditorHost, ev: DragEvent): void {
   if (!draggedAreaId || !dropAreaId) return;
 
   // Compute new order from current config state (NOT from DOM)
-  const currentOrder = getAreaOrder(host);
-  const draggedIndex = currentOrder.indexOf(draggedAreaId);
-  const dropIndex = currentOrder.indexOf(dropAreaId);
-  if (draggedIndex === -1 || dropIndex === -1) return;
-
-  const newOrder = [...currentOrder];
-  newOrder.splice(draggedIndex, 1);
-  newOrder.splice(dropIndex, 0, draggedAreaId);
-
-  updateAreaOrder(host, newOrder);
+  const newOrder = moveArea(getAreaOrder(host), draggedAreaId, dropAreaId);
+  if (newOrder) updateAreaOrder(host, newOrder);
 }
 
 function getAreaOrder(host: StrategyEditorHost): string[] {
   if (!host._hass) return [];
-  const configOrder = host._config.areas_display?.order;
-  if (configOrder && configOrder.length > 0) return [...configOrder];
-  return Object.keys(host._hass.areas);
+  return resolveAreaOrder(Object.values(host._hass.areas), host._config.areas_display?.order ?? []);
 }
 
 function updateAreaOrder(host: StrategyEditorHost, newOrder: string[]): void {
@@ -1544,6 +1590,8 @@ function getAreaBadgeCandidates(areaId: string, hass: HomeAssistant, config: Sim
     if (domain === 'binary_sensor' && isWindowContactDeviceClass(dc) && config.show_window_contacts_in_rooms === false)
       continue;
     if (domain === 'binary_sensor' && dc === 'door' && config.show_door_contacts_in_rooms === false) continue;
+    if (domain === 'binary_sensor' && dc === 'garage_door' && config.show_garage_door_contacts_in_rooms !== true)
+      continue;
     // Relay inputs (`opening` + switch on the same device) never render as
     // badges at runtime — don't offer them as auto-detected candidates.
     if (domain === 'binary_sensor' && isRelayOpeningSensor(dc, entity.device_id, entityIdsForDevice)) continue;

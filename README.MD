@@ -54,7 +54,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 
 - **Grafischer Konfigurator** — Keine YAML-Kenntnisse erforderlich, Drag & Drop für Bereiche
 - **Automatische Raum-Erkennung** — Nutzt Home Assistant Areas, Devices & Floors
-- **Spezialisierte Views** — Lichter, Rollos, Sicherheit, Batterien, Klima — jeweils mit Status-Gruppierung
+- **Spezialisierte Views** — Lichter, Rollos, Sicherheit, Batterien, Klima — jeweils mit Status-Gruppierung; in der Lichter-, Rollo- und Klima-Ansicht wechseln die Kacheln bei einem Statuswechsel live die Gruppe (Klima ab v1.6.0)
 - **Zusammenfassungskarten** — Einzeln ein-/ausschaltbar für Lichter, Rollos, Sicherheit, Batterien und Klima
 - **Abschnitts-Reihenfolge** — Sections der Übersicht per Drag & Drop sortieren *(ab v1.3.5)*
 - **Zusätzliche Sections** — Pflanzen, Agenda, To-dos, Personen, Staubsauger, Wartung — alle opt-in, mit Auto-Hide *(ab v1.4.0)*
@@ -63,7 +63,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 - **Etagen-Gruppierung** — Bereiche, Lichter und Rollos optional nach Etagen gliedern
 - **Favoriten** — Beliebige Entitäten als Kacheln auf der Übersicht anpinnen
 - **Alarm-Panel** — Optionale Alarmanlage neben der Uhr
-- **Granulare Filterung** — Per Label (`no-dboard` fürs Dashboard, `no_seclog` fürs Sicherheits-Logbuch), pro Bereich, pro Domain, pro Entity
+- **Granulare Filterung** — Per Label (`no-dboard` fürs Dashboard, `no_security` für die Sicherheits-Ansicht, `no_seclog` fürs Sicherheits-Logbuch), pro Bereich, pro Domain, pro Entity
 - **Teiloffene Rollos** — Optionale dritte Gruppe (Offen / Teiloffen / Geschlossen) mit Live-Übergängen
 - **Alert-Icons** — Optionale Alert-Badges auf Bereichskarten (Bewegung, Feuchtigkeit, Rauch, Wärme u.a.)
 - **Rauch-, Gas- & Hitzemelder** — In der Sicherheits-Übersicht, im Security-Summary-Count und als Badges in Raum-Views
@@ -80,7 +80,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 - **Nicht verfügbare Entitäten ausblenden** — opt-in: Karten und Badges mit `unavailable`/`unknown` verschwinden dynamisch *(ab v1.4.0)*
 - **Eigene Karten** — Beliebige Karten via YAML auf der Übersicht einbinden, Ziel-Section frei wählbar
 - **Eigene Sections** — Komplette eigene Section-Blöcke auf der Übersicht deklarieren, frei positionierbar *(ab v1.4.0)*
-- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips)
+- **Eigene Badges** — Beliebige Badges via YAML im Header (neben Personen-Chips), per Drag & Drop sortierbar
 - **Custom Views** — Eigene Dashboard-Views mit beliebigen Cards via YAML
 - **Reaktive Updates** — Echtzeit-Aktualisierung via LitElement Custom Cards
 - **Mehrsprachig** — Deutsch, Englisch, Russisch, Ungarisch und Polnisch, automatische Erkennung aus HA-Einstellungen, Fallback auf Englisch
@@ -152,6 +152,8 @@ Die Strategy generiert das Dashboard automatisch aus deiner Home Assistant Konfi
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/no-dboard-label.png" alt="Label no-dboard in Home Assistant erstellen" width="800" />
 </p>
 
+- **Label `no_security`** — Entitäten mit diesem Label verschwinden nur aus der **Sicherheits-Ansicht** (beide Layouts samt Aktivitäts-Verlauf) und werden in der **Sicherheits-Kachel** auf der Übersicht nicht mitgezählt. In den Raum-Ansichten und allen anderen Ansichten bleiben sie sichtbar — z.B. für Innentür-Kontakte, die im Raum nützlich, für die Sicherheit aber irrelevant sind.
+
 - **Im Strategy-Editor ausblenden** — Über das Konfigurationsmenü der Strategy können einzelne Entitäten pro Bereich und Domain individuell ein- und ausgeblendet werden. Das betrifft nur diese eine Strategy-Ansicht.
 
 Mehr zur Filterung findest du im Abschnitt [Entity-Filterung](#entity-filterung).
@@ -199,6 +201,8 @@ Die Hauptseite des Dashboards zeigt eine Übersicht mit folgenden Bereichen:
 
 **Uhr & Alarm** — Die Uhr wird standardmäßig angezeigt. Optional kann eine Alarmanlage daneben eingeblendet werden.
 
+**Größe der Uhr** *(ab v1.6.0)* — `clock_size` stellt die Uhr auf `small` (Standard, wie bisher), `medium` oder `large` — die Größen der HA-Uhrzeit-Karte. Einstellbar im Editor unter „Übersicht“, sobald die Uhr eingeschaltet ist.
+
 **Haus-Modus** *(ab v1.4.0)* — Optional erscheint direkt über dem Uhr/Alarm-Block ein Dropdown (Tile-Karte mit nativem `select-options`-Feature), das einen selbst angelegten `input_select`- oder `select`-Helfer anzeigt und schaltet — auch dann, wenn keine Alarmanlage konfiguriert ist. Die Strategy legt den Helfer **nicht** selbst an; du definierst die Modi selbst (Einstellungen → Geräte & Dienste → Helfer → Auswahl). Beispiel-Helfer `input_select.hausmodus` mit den Optionen „Smart Home", „Gast" und „Babysitter":
 
 ```yaml
@@ -236,6 +240,8 @@ Automations-Idee: Anwesenheits-Automationen zusätzlich auf den Modus bedingen �
 | Staubsauger | Saugroboter & Mähroboter mit Status |
 | Wartung | Anstehende Updates & niedrige Batterien auf einen Blick |
 
+Ihre Überschriften lassen sich wie die der übrigen Sections einzeln ausblenden *(ab v1.6.0)* — im Editor unter „Abschnitts-Überschriften ausblenden“ oder per YAML, z.B. `hidden_section_headings: [vacuums]`. Die Karten der Section bleiben dabei stehen.
+
 **Bedingte Sichtbarkeit** *(ab v1.4.0)* — Jede Section (und jede Raum-View) kann an einen Entity-Zustand geknüpft werden. Beispiel: Agenda nur an Werktagen anzeigen:
 
 ```yaml
@@ -260,6 +266,8 @@ strategy:
 **Nicht verfügbare Entitäten ausblenden** *(ab v1.4.0)* — Mit `hide_unavailable_entities` (Toggle im Editor) verschwinden generierte Karten und Badges dynamisch, solange ihre Entität `unavailable` oder `unknown` ist — inklusive Sections, deren Karten komplett betroffen sind, und passend nachgeführter Zusammenfassungs-Zähler. Sobald die Entität zurückkommt, erscheint alles wieder von selbst. Eigene Inhalte (`custom_cards`, `custom_sections`, `custom_views`) bleiben unangetastet.
 
 **Kompakte Anordnung der Abschnitte** *(ab v1.4.0)* — `dense_section_placement` füllt Lücken im Raster aller generierten Ansichten auf (dichte Anordnung). Abschnitte können dadurch von der konfigurierten Reihenfolge abweichen — deshalb opt-in.
+
+**Spaltenanzahl der Übersicht** *(ab v1.6.0)* — `overview_max_columns` legt fest, wie viele Abschnitte die Übersicht höchstens nebeneinander zeigt (1–10, Standard 3 wie bisher). Auf großen Wandtablets nutzen 4 oder 5 Spalten die Breite besser aus; HA zeigt nie mehr Spalten, als auf den Bildschirm passen. Einstellbar im Editor unter „Übersicht". Gilt nur für die Übersicht, nicht für Raum- und Zusammenfassungs-Ansichten.
 
 ### Bereiche & Räume
 
@@ -295,9 +303,13 @@ strategy:
 
 **Fenster- & Türkontakte** — Fensterkontakte und Türkontakte erscheinen als Badges in den Raum-Views (standardmäßig an, per zwei getrennten Toggles im Editor abschaltbar). Generische Öffnungskontakte (`device_class: opening`) zählen dabei als Fensterkontakte *(ab v1.4.2)* — ausgenommen Relais-Geräte, die neben dem Kontakt einen Schalter haben (z.B. Shelly-/SONOFF-Relais mit Eingangskontakt): deren `opening`-Sensor spiegelt nur den Relais-Eingang und bleibt wie in der Sicherheits-Ansicht außen vor. Absolute Luftfeuchtigkeit (z.B. von der Thermal Comfort Integration, `g/m³`) wird automatisch als Badge erkannt.
 
+**Mehrere Sensoren eines Typs** *(ab v1.5.1)* — Hat ein Raum mehrere Sensoren desselben Typs (z.B. zwei Präsenzmelder oder zwei Helligkeitssensoren), zeigt die Raum-View standardmäßig nur den ersten als Badge, damit volle Räume übersichtlich bleiben. Im Strategy-Editor (Bereich → Badges) ist genau das angehakt, was angezeigt wird: Hakst du weitere Sensoren an, erscheinen sie zusätzlich als Badge.
+
 **Kameras in Räumen** *(ab v1.4.0)* — Kameras in den Raum-Views sind standardmäßig an und können per Toggle deaktiviert werden. Optional (`camera_live_toggle`) startet die Kamera-Karte als Standbild und wechselt erst per **Play/Stopp-Button** in den Live-Stream — das spart Bandbreite und Last auf Wandtablets; Kameras ohne Standbild-Unterstützung (z.B. Aqara) starten dabei automatisch im Live-Modus. Standardmäßig verhalten sich die Kameras wie gewohnt (automatisch aktualisierte Vorschau).
 
 **Reihenfolge der Raum-Blöcke** *(ab v1.4.0)* — Die automatisch erzeugten Blöcke einer Raum-Ansicht (Kameras, Lichter, Schlösser, Klima, Rollos, Medien, Szenen, Sonstiges, …) lassen sich pro Raum per Drag & Drop sortieren: im Editor beim jeweiligen Bereich unter „Reihenfolge der Raum-Blöcke". In der Config landet das als `areas_options.{bereich}.stacks_order`. Nicht vorhandene Blöcke werden als inaktive Chips angezeigt; `room_pins_first` wird weiterhin berücksichtigt, solange keine eigene Reihenfolge gesetzt ist.
+
+**Schalter & Steckdosen nur anzeigen** *(ab v1.6.0)* — `switches_read_only_in_rooms: true` (Editor: Bereiche → „Schalter & Steckdosen in Raum-Ansichten nicht schaltbar“) lässt Schalter und smarte Steckdosen in den Raum-Ansichten nur ihren Status zeigen: Tippen, auch aufs Icon, und Halten schalten nichts und öffnen keinen Detail-Dialog. Gedacht gegen versehentliches Ausschalten von NAS, Kühlschrank & Co. am Wandtablet. Das ist reine Anzeige, kein Zugriffsschutz: Über die Suche, andere Ansichten oder die Einstellungen lässt sich das Gerät weiterhin schalten. Standard aus, also alles wie bisher.
 
 **USV-Block** *(ab v1.4.0, opt-in)* — `show_ups_in_rooms` zeigt pro erkannter USV einen eigenen Block mit Akku-Gauge (Schwellwerte folgen den Batterie-Einstellungen) und den zugehörigen Sensoren. Die Erkennung ist bewusst konservativ: dedizierte USV-Integrationen (NUT, apcupsd) oder Geräte mit „USV"/„UPS" im Namen. Einzelne Sensoren lassen sich über die USV-Gruppe im Bereichs-Editor ausblenden.
 
@@ -321,7 +333,7 @@ Regeln: Die Übersicht bleibt als Startseite immer der erste Tab. Views, die nic
 
 **Sicherheits-Ansicht zeigt auch ausgeblendete Bereiche** *(ab v1.4.0)* — Bereiche, die auf der Übersicht ausgeblendet sind (`areas_display.hidden`), erscheinen trotzdem in der Sicherheits-Ansicht: Ein Schloss im ausgeblendeten Treppenhaus bleibt sichtbar — in beiden Layouts, samt Kameras. Im Bereichs-Layout werden solche Bereiche als normale Bereichs-Abschnitte einsortiert (ohne Link in die nicht vorhandene Raum-Ansicht). Wer das alte Verhalten möchte, setzt `hide_hidden_areas_in_security: true` (Checkbox im Editor) — dann werden ausgeblendete Bereiche konsequent aus beiden Sicherheits-Layouts und den Kamera-Karten (Sicherheits- und Kamera-Ansicht) gefiltert. Übersicht und Raum-Ansichten bleiben von der Option unberührt.
 
-**Ausgeblendete Bereiche aus den Zusammenfassungen heraushalten** *(ab v1.4.2, opt-in)* — Standardmäßig zählen und listen die Lichter-, Rollo- und Klima-Ansicht (und ihre Zusammenfassungs-Kacheln) auch Entitäten aus Bereichen, die auf der Übersicht ausgeblendet sind — in der nach Bereichen gruppierten Lichter-/Rollo-Ansicht stehen sie unter ihrer eigenen Bereichs-Überschrift, ohne Link in die nicht vorhandene Raum-Ansicht (wie in der Sicherheits-Ansicht). Mit `hide_hidden_areas_in_summaries: true` (Checkbox im Editor unter „Zusammenfassungen") bleiben diese Bereiche konsequent draußen: in der flachen und der gruppierten Lichter-/Rollo-Ansicht, in der Klima-Ansicht und in den drei Zählern. Die Sicherheits-Ansicht hat ihre eigene Option (`hide_hidden_areas_in_security`); Batterien und Wartung filtern nie nach Bereich — eine leere Batterie in der Abstellkammer bleibt eine leere Batterie.
+**Ausgeblendete Bereiche aus den Zusammenfassungen heraushalten** *(ab v1.4.2, opt-in)* — Standardmäßig zählen und listen die Lichter-, Rollo- und Klima-Ansicht (und ihre Zusammenfassungs-Kacheln) auch Entitäten aus Bereichen, die auf der Übersicht ausgeblendet sind — in der nach Bereichen gruppierten Lichter-/Rollo-/Klima-Ansicht stehen sie unter ihrer eigenen Bereichs-Überschrift, ohne Link in die nicht vorhandene Raum-Ansicht (wie in der Sicherheits-Ansicht). Mit `hide_hidden_areas_in_summaries: true` (Checkbox im Editor unter „Zusammenfassungen") bleiben diese Bereiche konsequent draußen: in der flachen und der gruppierten Lichter-/Rollo-Ansicht, in der Klima-Ansicht und in den drei Zählern. Die Sicherheits-Ansicht hat ihre eigene Option (`hide_hidden_areas_in_security`); Batterien und Wartung filtern nie nach Bereich — eine leere Batterie in der Abstellkammer bleibt eine leere Batterie.
 
 **Kameras in der Sicherheits-Ansicht** *(ab v1.4.0)* — Mit `show_cameras_in_security` erscheinen die Kameras als kompakte Standbild-Karten in der Sicherheits-Ansicht — dem Vorbild von Home Assistants Security-Panel folgend (dort gehören Kameras zu Alarm, Schlössern und Kontakten). Die Sicherheits-Ansicht erfasst außerdem dieselben Melder-Klassen wie HAs Panel — inklusive Sicherheitsstatus-Sensoren (`safety`, z.B. von Versatile Thermostat), Manipulations- (`tamper`) und CO-Meldern. Einzelne Kameras blendet man wie gewohnt aus (Label `no-dboard` oder die Kamera-Gruppe im Bereichs-Editor — wirkt überall).
 
@@ -378,6 +390,19 @@ content: "Willkommen zuhause!"
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Eigene-Karten-hinzufugen.gif" alt="Eigene Karten hinzufügen" width="800" />
 </p>
 
+**Position in der Ziel-Section** *(ab v1.6.0)* — Karten, die per `target_section` in einer eingebauten Section landen, stehen standardmäßig unter deren Inhalt. Mit `position: top` stehen sie stattdessen am Anfang der Section direkt unter der Überschrift; in der Übersichts-Section nach Uhr, Haus-Modus und Suche, **vor** den Zusammenfassungen. Im Editor als Auswahl „Position“ unter „Zeige in“. Ohne `position` (oder mit `bottom`) bleibt alles wie bisher. Für die Section „Eigene Karten“ und eigene Sections gilt die Reihenfolge der Einträge.
+
+```yaml
+strategy:
+  type: custom:simon42-dashboard
+  custom_cards:
+    - target_section: overview
+      position: top        # vor den Zusammenfassungen statt darunter
+      parsed_config:
+        type: markdown
+        content: "Status-Überblick"
+```
+
 #### Eigene Sections *(ab v1.4.0)*
 
 Komplette eigene Section-Blöcke auf der Übersicht — die Lücke zwischen „Karte in bestehende Section einfügen" (Eigene Karten) und „ganze View anlegen" (Custom Views). Jede eigene Section hat einen Key und den **kompletten Section-Code als YAML** — exakt das, was der Raw-Editor eines beliebigen Dashboards für eine Section anzeigt. Einfach kopieren und einfügen:
@@ -407,6 +432,7 @@ Der `key` verhält sich wie eine eingebaute Section:
 #### Eigene Badges
 
 Beliebige Badges via YAML zum Header der Übersicht hinzufügen — sie erscheinen neben den Personen-Chips.
+Im Editor lassen sie sich über das Griff-Symbol per Drag & Drop in die gewünschte Reihenfolge ziehen.
 
 ```yaml
 # Beispiel: Sonnen-Badge
@@ -492,10 +518,11 @@ sections:
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Custom-View-hinzufugen.gif" alt="Custom View hinzufügen" width="800" />
 </p>
 
-**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel, Pfad und Icon werden automatisch vorbefüllt und bleiben anpassbar.
+**Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel und Pfad werden automatisch vorbefüllt und bleiben anpassbar.
 
 Zu wissen:
 - Dashboards, die selbst von einer Strategy generiert werden (auch dieses), können nicht referenziert werden — sie haben keine gespeicherten Views.
+- **Icon** *(ab v1.6.0)* — Bleibt das Icon-Feld leer, übernimmt die View live das Icon der referenzierten View; hat die keins, das Sidebar-Icon des Quell-Dashboards (das Standard-Dashboard „Übersicht“ hat keins). Erst wenn beide fehlen, gilt wie bisher `mdi:link-variant`. Ein eigenes Icon hat immer Vorrang. Der Editor füllt das Icon deshalb nicht mehr vor, sondern zeigt das übernommene als Platzhalter.
 - Wird die referenzierte View oder das Quell-Dashboard gelöscht, zeigt die View eine verständliche Fehlerkarte statt eines Fehlers — die Referenz lässt sich dann im Editor korrigieren.
 - Die Sichtbarkeit der referenzierten View folgt dem Simon42-Dashboard: Wer dieses Dashboard sehen darf, sieht auch die referenzierte View — unabhängig von der Sichtbarkeit des Quell-Dashboards.
 
@@ -507,6 +534,7 @@ Entitäten können auf mehreren Ebenen gefiltert werden:
 |---------|-------|-------------|
 | Nicht sichtbar schalten | Global | Entität wird aus allen auto-generierten Strategies ausgeblendet |
 | Label `no-dboard` | Global | Entität wird nur aus simon42-Strategy-Dashboards ausgeblendet |
+| Label `no_security` | Sicherheit | Entität fehlt in Sicherheits-Ansicht und Sicherheits-Kachel, bleibt in Raum-Ansichten |
 | `groups_options.hidden` | Pro Bereich | Entität nur in bestimmtem Bereich ausblenden |
 | Entity Registry | Automatisch | Hidden/Disabled Entities werden ignoriert |
 | Entity Category | Automatisch | Config/Diagnostic Entities werden ignoriert |
@@ -523,6 +551,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `show_clock_card` | boolean | `true` | — | Uhr auf der Übersicht |
+| `clock_size` | `small` \| `medium` \| `large` | `small` | v1.6.0 | Größe der Uhr auf der Übersicht (Werte der HA-Uhrzeit-Karte) |
 | `alarm_entity` | string | — | — | Alarm-Panel Entity neben der Uhr |
 | `house_mode_entity` | string | — | v1.4.0 | `input_select`/`select`-Helfer als Dropdown-Tile direkt über dem Uhr/Alarm-Block |
 | `show_search_card` | boolean | `false` | — | Such-Karte auf der Übersicht |
@@ -543,6 +572,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `hidden_cameras` | string[] | `[]` | v1.4.0 | Kameras aus Sicherheits- UND Kamera-Ansicht ausblenden (Checkboxen im Editor; Raum-Ansichten unberührt) |
 | `show_climate_summary` | boolean | `false` | — | Klima-Zusammenfassung |
 | `show_climate_view` | boolean | `false` | v1.4.0 | Klima-Unterseite (/climate) auch ohne Klima-Zusammenfassung bereitstellen |
+| `group_climate_by_areas` | boolean | `false` | v1.6.0 | Klimageräte innerhalb jedes Status-Abschnitts (Heizen/Kühlen/Bereitschaft/Aus) nach Bereichen gruppieren |
 | `show_battery_summary` | boolean | `true` | — | Batterie-Zusammenfassung |
 | `show_battery_view` | boolean | `false` | v1.4.0 | Batterie-Unterseite (/batteries) auch ohne Batterie-Zusammenfassung bereitstellen |
 | `show_maintenance_summary` | boolean | `false` | v1.4.0 | Wartungs-Kachel + Wartungsseite (/maintenance): anstehende Updates, nicht verfügbare Geräte, kritische Batterien, HA-Reparaturen (eingebaute Karte, HA ≥ 2026.3) |
@@ -556,20 +586,21 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_camera_events` | boolean | `false` | v1.4.0 | LLM Vision Ereignis-Timelines in der Kamera-Ansicht (Last-Hinweis siehe unten) |
 | `summaries_columns` | 2 \| 4 | `2` | — | Spalten-Layout der Zusammenfassungen |
 | `favorite_entities` | string[] | `[]` | — | Favoriten-Entitäten auf der Übersicht |
-| `favorites_show_state` | boolean | `false` | — | Zustand auf Favoriten-Kacheln anzeigen |
-| `favorites_hide_last_changed` | boolean | `false` | — | „Zuletzt geändert" auf Favoriten ausblenden |
+| `favorites_show_state` | boolean | `false` | — | Zustand auf Favoriten-Kacheln anzeigen; bei Szenen hat diese Option keinen Einfluss |
+| `favorites_hide_last_changed` | boolean | `false` | — | Separaten Zeitstempel „Zuletzt geändert" auf Favoriten ausblenden; bei Szenen steuert diese Option den Zeitpunkt der letzten Ausführung |
 | `light_favorite_entities` | string[] | `[]` | v1.4.0 | Schnellzugriffs-Reihe für Lieblingslampen auf der Übersicht |
 | `hide_unavailable_entities` | boolean | `false` | v1.4.0 | Karten/Badges mit `unavailable`/`unknown` dynamisch ausblenden — gilt für alle generierten Ansichten, eigene Inhalte bleiben unberührt |
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
 | `background` | object | — | v1.4.0 | Hintergrundbild für alle Views im HA-View-Schema (`image`, `opacity`, `attachment`, `size`, `alignment`, `repeat`) |
 | `dense_section_placement` | boolean | `false` | v1.4.0 | Lücken im Raster aller generierten Ansichten auffüllen (Abschnitte können von der konfigurierten Reihenfolge abweichen) |
+| `overview_max_columns` | number (1–10) | `3` | v1.6.0 | Höchstzahl der Abschnitts-Spalten der Übersicht (`max_columns` der Übersichts-View) |
 
 **Sections & Reihenfolge**
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `sections_order` | string[] | Standard-Reihenfolge | v1.3.5 | Reihenfolge der Übersichts-Sections (im Editor per Drag & Drop) |
-| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden |
+| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden (Checkboxen im Editor unter „Abschnitts-Überschriften ausblenden“). Mögliche Werte: `overview`, `summaries`, `favorites`, `custom_cards`, `areas`, `areas_other`, `weather`, `energy`; ab v1.6.0 auch die Zusatz-Sections `plants`, `agenda`, `todos`, `persons`, `vacuums`, `maintenance` |
 | `section_visibility` | object | `{}` | v1.4.0 | Sections nur bei bestimmtem Entity-Zustand anzeigen (siehe oben) |
 | `show_weather` | boolean | `true` | — | Wetter-Section |
 | `weather_entity` | string | auto | v1.4.0 | Explizite Wetter-Entität (Standard: automatische Erkennung) |
@@ -582,7 +613,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `energy_link_dashboard` | boolean | `true` | v1.3.5 | Energie-Karte verlinkt auf das HA-Energie-Dashboard |
 | `show_plants_section` | boolean | `false` | v1.4.0 | Pflanzen-Section (Auto-Hide ohne `plant.*`-Entitäten) |
 | `show_agenda_section` | boolean | `false` | v1.4.0 | Agenda-Section mit Kalender-Terminen |
-| `agenda_calendar_entities` | string[] | alle | v1.4.0 | Kalender für die Agenda einschränken |
+| `agenda_calendar_entities` | string[] | alle | v1.4.0 | Kalender für die Agenda einschränken (im Strategy Editor per Checkbox) |
 | `show_todos_section` | boolean | `false` | v1.4.0 | To-do-Section |
 | `todos_entities` | string[] | alle | v1.4.0 | To-do-Listen einschränken |
 | `hide_completed_todos` | boolean | `false` | v1.4.2 | Erledigte Einträge in den generierten To-do-Karten ausblenden |
@@ -609,6 +640,8 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 |--------|-----|----------|------|-------------|
 | `hide_mobile_app_batteries` | boolean | `false` | — | Mobile-App-Batterien ausblenden |
 | `hide_battery_notes_entities` | boolean | `false` | v1.4.0 | Hilfs-Entitäten der Battery-Notes-Integration ausblenden |
+| `battery_ignored_entities` | string[] | `[]` | v1.6.0 | Sperrliste: Batterie-Entitäten, die weder in der Batterie-Übersicht/-Zusammenfassung noch bei den kritischen Batterien der Wartung auftauchen (Suchfeld im Editor) |
+| `battery_ignored_devices` | string[] | `[]` | v1.6.0 | Wie `battery_ignored_entities`, aber für ganze Geräte inkl. ihrer Untergeräte (Geräte-IDs; Suchfeld im Editor) |
 | `battery_critical_threshold` | number | `20` | — | Schwellwert für kritische Batterien (%) |
 | `battery_low_threshold` | number | `50` | — | Schwellwert für niedrige Batterien (%) |
 | `show_area_in_battery_view` | boolean | `false` | v1.4.0 | Bereichsnamen in der Batterie-View anzeigen |
@@ -638,18 +671,20 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_energy_in_rooms` | boolean | `false` | v1.4.0 | Energie-Block (Leistung/Energie/Wasser/Gas-Sensoren) in Raum-Views |
 | `room_pin_entities` | string[] | `[]` | — | Raum-Pin Entitäten |
 | `room_pins_first` | boolean | `false` | v1.3.5 | Raum-Pins ganz oben statt unten im Raum anzeigen |
-| `room_pins_show_state` | boolean | `false` | — | Zustand auf Raum-Pin-Kacheln anzeigen |
-| `room_pins_hide_last_changed` | boolean | `false` | — | „Zuletzt geändert" auf Raum-Pins ausblenden |
+| `room_pins_show_state` | boolean | `false` | — | Zustand auf Raum-Pin-Kacheln anzeigen; bei Szenen hat diese Option keinen Einfluss |
+| `room_pins_hide_last_changed` | boolean | `false` | — | Separaten Zeitstempel „Zuletzt geändert" auf Raum-Pins ausblenden; bei Szenen steuert diese Option den Zeitpunkt der letzten Ausführung |
 | `show_locks_in_rooms` | boolean | `false` | — | Schlösser in Raum-Views |
 | `show_cover_controls_in_rooms` | boolean | `true` | v1.4.0 | Hoch/Stopp/Runter-Sammel-Buttons an den Rollo- und Vorhang-Überschriften in Raum-Views (Fenster/Türen/Garagentore ausgenommen) |
 | `show_switches_section_in_rooms` | boolean | `false` | v1.4.0 | Schalter & smarte Steckdosen als eigener Abschnitt „Schalter & Steckdosen“ statt unter „Sonstiges“ |
+| `switches_read_only_in_rooms` | boolean | `false` | v1.6.0 | Schalter & smarte Steckdosen in den Raum-Ansichten nur anzeigen: Status bleibt sichtbar, Tippen (auch aufs Icon) und Halten tun nichts und öffnen keinen Detail-Dialog (`tap_action`/`icon_tap_action`/`hold_action: none`). Reine Anzeige, kein Zugriffsschutz — über Suche, andere Ansichten oder Einstellungen bleibt das Gerät schaltbar. Gilt unter „Sonstiges“ und im eigenen Abschnitt |
 | `show_automations_in_rooms` | boolean | `false` | — | Automationen in Raum-Views |
 | `show_scripts_in_rooms` | boolean | `false` | — | Skripte in Raum-Views |
 | `show_cameras_in_rooms` | boolean | `true` | v1.4.0 | Kamera-Streams in Raum-Views |
 | `camera_live_toggle` | boolean | `false` | v1.4.0 | Raum-Kameras als Standbild mit Play/Stopp-Button statt automatischer Vorschau |
 | `show_window_contacts_in_rooms` | boolean | `true` | v1.3.5 | Fensterkontakte (`device_class: window`, ab v1.4.2 auch `opening`) als Badges in Raum-Views |
 | `show_door_contacts_in_rooms` | boolean | `true` | v1.3.5 | Türkontakte als Badges in Raum-Views |
-| `hide_unavailable_in_rooms` | boolean | `true` | v1.4.0 | Nicht verfügbare Entitäten in Raum-Views ausblenden |
+| `show_garage_door_contacts_in_rooms` | boolean | `false` | v1.5.0 | Garagentor-Kontakte (`device_class: garage_door`) als Badges in Raum-Views (opt-in) |
+| `hide_unavailable_in_rooms` | boolean | `true` | v1.4.0 | Entitäten mit Status `unavailable` beim Aufbau der Raum-Views auslassen (nur Raum-Views, Raum-Pins ausgenommen, wirkt nach dem Neuladen). `unknown` blendet nur `hide_unavailable_entities` aus, das auch in Raum-Views gilt |
 | `room_visibility` | object | `{}` | v1.4.0 | Raum-Views nur bei bestimmtem Entity-Zustand anzeigen |
 | `security_extra_entities` | string[] | `[]` | v1.4.0 | Zusätzliche Entitäten für die Sicherheits-View (z.B. Backofen) |
 
@@ -663,6 +698,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `group_lights_by_floors` | boolean | `false` | — | Lichter nach Etagen gruppieren |
 | `group_lights_by_areas` | boolean | `false` | v1.4.0 | Lichter nach Bereichen gruppieren |
 | `nested_light_groups` | boolean | `false` | v1.3.5 | Verschachtelte Lichtgruppen aufklappbar rendern |
+| `nested_light_groups_collapsed_in_rooms` | boolean | `false` | v1.6.0 | Verschachtelte Lichtgruppen auch in Raum-Views eingeklappt starten (wie in der Lichter-View). Wirkt nur mit `nested_light_groups`; der Auf-/Zuklapp-Zustand wird nicht gespeichert |
 | `lights_sort_by` | `last_changed` \| `name` | `last_changed` | v1.4.0 | Lichter alphabetisch statt nach letzter Änderung sortieren |
 | `group_covers_by_floors` | boolean | `false` | v1.4.0 | Rollos nach Etagen gruppieren |
 | `group_covers_by_areas` | boolean | `false` | v1.4.0 | Rollos nach Bereichen gruppieren |
@@ -673,7 +709,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
-| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet |
+| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet. Ab v1.6.0 setzt `position: top` die Karte an den Anfang einer eingebauten Section (Übersicht: vor die Zusammenfassungen); Standard `bottom` wie bisher |
 | `custom_cards_heading` | string | `"Eigene Karten"` | — | Überschrift der Custom Cards Section |
 | `custom_cards_icon` | string | `"mdi:cards"` | — | Icon der Custom Cards Section |
 | `custom_sections` | object[] | `[]` | v1.4.0 | Eigene Section-Blöcke auf der Übersicht (Key + kompletter Section-Code als YAML — siehe oben) |

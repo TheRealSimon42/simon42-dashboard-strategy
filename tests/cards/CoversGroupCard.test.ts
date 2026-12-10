@@ -10,7 +10,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { Registry } from '../../src/Registry';
-import { makeHass, type HassFixtureSpec } from '../fixtures/hass';
+import { makeHass, registryCallWS, type HassFixtureSpec } from '../fixtures/hass';
+import { resetEntityNameCacheForTesting } from '../../src/utils/entity-names';
 import type { HomeAssistant } from '../../src/types/homeassistant';
 
 interface AreaGroup {
@@ -26,6 +27,9 @@ interface CoversCardInternals {
   _getFilteredCoverEntities(hass: HomeAssistant): string[];
   _groupByAreas(covers: string[]): AreaGroup[];
   _buildHeadingConfig(covers: string[], opts: Record<string, unknown>): Record<string, unknown>;
+  _stripCoverType(entityId: string): string;
+  _primeDisplayNames(entityIds: Iterable<string>): void;
+  _tileCards: Map<string, { setConfig(config: Record<string, unknown>): void }>;
 }
 
 const defined = new Map<string, new () => CoversCardInternals>();
@@ -113,5 +117,37 @@ describe('area-grouped layout', () => {
       roomPath: null,
     });
     expect(unlinked).not.toHaveProperty('tap_action');
+  });
+});
+
+describe('tile names with user-given entity names (#540)', () => {
+  it('renames pooled tiles once the user-given names arrive', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'wohnzimmer', name: 'Wohnzimmer' }],
+      devices: [{ id: 'dev_rollo', area_id: 'wohnzimmer', name: 'S1PMG3-Rollo' }],
+      entities: [
+        {
+          entity_id: 'cover.rollo',
+          device_id: 'dev_rollo',
+          state: 'open',
+          attributes: { device_class: 'shutter', friendly_name: 'S1PMG3-Rollo Terrasse Rollo' },
+          user_name: 'Terrasse Rollo',
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    Registry.resetForTesting();
+    const namedHass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(namedHass, {});
+    const card = makeCard(namedHass);
+    expect(card._stripCoverType('cover.rollo')).toBe('S1PMG3-Rollo Terrasse');
+
+    const setConfig = vi.fn();
+    card._tileCards.set('cover.rollo', { setConfig });
+    card._primeDisplayNames(['cover.rollo']);
+    await vi.waitFor(() => {
+      expect(setConfig).toHaveBeenCalled();
+    });
+    expect(setConfig.mock.calls[0][0]).toMatchObject({ entity: 'cover.rollo', name: 'Terrasse' });
   });
 });

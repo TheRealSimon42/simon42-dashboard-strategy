@@ -5,9 +5,15 @@ import type { HomeAssistant } from '../../src/types/homeassistant';
 import type { LovelaceViewConfig } from '../../src/types/lovelace';
 import type { CustomView } from '../../src/types/strategy';
 
-/** hass stub whose callWS serves canned lovelace/config responses per url_path. */
-function makeHass(dashboards: Record<string, unknown>): HomeAssistant {
+/**
+ * hass stub whose callWS serves canned lovelace/config responses per url_path,
+ * plus an optional lovelace/dashboards/list response (rejects when omitted).
+ */
+function makeHass(dashboards: Record<string, unknown>, dashboardList?: unknown[]): HomeAssistant {
   const callWS = vi.fn((msg: { type: string; url_path?: string | null }) => {
+    if (msg.type === 'lovelace/dashboards/list') {
+      return dashboardList ? Promise.resolve(dashboardList) : Promise.reject(new Error('unknown_command'));
+    }
     const key = msg.url_path === null ? 'lovelace' : (msg.url_path ?? 'lovelace');
     const config = dashboards[key];
     if (config === undefined) return Promise.reject(new Error('config_not_found'));
@@ -33,9 +39,7 @@ describe('isRefView', () => {
 
 describe('resolveCustomViews', () => {
   it('passes YAML views through unchanged (existing behavior)', async () => {
-    const views: CustomView[] = [
-      { title: 'Meine View', path: 'meine-view', parsed_config: { sections: [] } },
-    ];
+    const views: CustomView[] = [{ title: 'Meine View', path: 'meine-view', parsed_config: { sections: [] } }];
     const resolved = await resolveCustomViews(views, makeHass({}));
     expect(resolved).toEqual([
       { sections: [], title: 'Meine View', path: 'meine-view', icon: 'mdi:card-text-outline' },
@@ -68,16 +72,19 @@ describe('resolveCustomViews', () => {
   });
 
   it('resolves a path-less view by its stringified index', async () => {
-    const views: CustomView[] = [
-      { title: 'Zweite', path: 'zweite', ref_dashboard: 'dash-a', ref_view: '1' },
-    ];
+    const views: CustomView[] = [{ title: 'Zweite', path: 'zweite', ref_dashboard: 'dash-a', ref_view: '1' }];
     const resolved = await resolveCustomViews(views, makeHass({ 'dash-a': SOURCE_DASHBOARD }));
     expect(resolved[0].cards).toEqual([{ type: 'markdown', content: 'hi' }]);
   });
 
   it('prefers a path match over an index match', async () => {
     const dashboards = {
-      'dash-a': { views: [{ title: 'A', cards: [] }, { title: 'B', path: '0', cards: [{ type: 'markdown' }] }] },
+      'dash-a': {
+        views: [
+          { title: 'A', cards: [] },
+          { title: 'B', path: '0', cards: [{ type: 'markdown' }] },
+        ],
+      },
     };
     const views: CustomView[] = [{ title: 'x', path: 'x', ref_dashboard: 'dash-a', ref_view: '0' }];
     const resolved = await resolveCustomViews(views, makeHass(dashboards));
@@ -99,7 +106,10 @@ describe('resolveCustomViews', () => {
     ];
     const resolved = await resolveCustomViews(views, hass);
     expect(resolved).toHaveLength(2);
-    expect(hass.callWS).toHaveBeenCalledTimes(1);
+    const configCalls = vi
+      .mocked(hass.callWS)
+      .mock.calls.filter(([msg]) => (msg as { type: string }).type === 'lovelace/config');
+    expect(configCalls).toHaveLength(1);
   });
 
   it('keeps custom_views array order across mixed YAML and reference views', async () => {
@@ -130,6 +140,57 @@ describe('resolveCustomViews', () => {
     const views: CustomView[] = [{ title: 'x', path: 'x', ref_dashboard: 'dash-a', ref_view: 'gibts-nicht' }];
     const resolved = await resolveCustomViews(views, makeHass({ 'dash-a': SOURCE_DASHBOARD }));
     expect(JSON.stringify(resolved[0].sections)).toContain('markdown');
+  });
+
+  describe('icon of a reference view without own icon (#516)', () => {
+    const DASHBOARD_LIST = [
+      { url_path: 'dash-a', title: 'Dash A', icon: 'mdi:solar-power', mode: 'storage' },
+      { url_path: 'dash-b', title: 'Dash B', mode: 'storage' },
+    ];
+
+    it('takes the icon of the referenced view', async () => {
+      const views: CustomView[] = [{ title: 'E', path: 'e', ref_dashboard: 'dash-a', ref_view: 'energie' }];
+      const hass = makeHass({ 'dash-a': SOURCE_DASHBOARD }, DASHBOARD_LIST);
+      const resolved = await resolveCustomViews(views, hass);
+      expect(resolved[0].icon).toBe('mdi:flash');
+      // view icon is enough — no dashboard list fetch
+      expect(hass.callWS).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to the icon of the referenced dashboard', async () => {
+      const views: CustomView[] = [{ title: 'Z', path: 'z', ref_dashboard: 'dash-a', ref_view: '1' }];
+      const resolved = await resolveCustomViews(views, makeHass({ 'dash-a': SOURCE_DASHBOARD }, DASHBOARD_LIST));
+      expect(resolved[0].icon).toBe('mdi:solar-power');
+    });
+
+    it('keeps the link icon when neither view nor dashboard has one', async () => {
+      const views: CustomView[] = [{ title: 'Z', path: 'z', ref_dashboard: 'dash-b', ref_view: '1' }];
+      const resolved = await resolveCustomViews(views, makeHass({ 'dash-b': SOURCE_DASHBOARD }, DASHBOARD_LIST));
+      expect(resolved[0].icon).toBe('mdi:link-variant');
+    });
+
+    it('keeps the link icon when the dashboard list cannot be fetched', async () => {
+      const views: CustomView[] = [{ title: 'Z', path: 'z', ref_dashboard: 'dash-a', ref_view: '1' }];
+      const resolved = await resolveCustomViews(views, makeHass({ 'dash-a': SOURCE_DASHBOARD }));
+      expect(resolved[0].icon).toBe('mdi:link-variant');
+    });
+
+    it('keeps an own icon and fetches nothing extra', async () => {
+      const views: CustomView[] = [
+        { title: 'Z', path: 'z', icon: 'mdi:star', ref_dashboard: 'dash-a', ref_view: '1' },
+        { title: 'E', path: 'e', icon: 'mdi:home', ref_dashboard: 'dash-a', ref_view: 'energie' },
+      ];
+      const hass = makeHass({ 'dash-a': SOURCE_DASHBOARD }, DASHBOARD_LIST);
+      const resolved = await resolveCustomViews(views, hass);
+      expect(resolved.map((v) => v.icon)).toEqual(['mdi:star', 'mdi:home']);
+      expect(hass.callWS).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the link icon on an error view', async () => {
+      const views: CustomView[] = [{ title: 'W', path: 'w', ref_dashboard: 'dash-a', ref_view: 'gibts-nicht' }];
+      const resolved = await resolveCustomViews(views, makeHass({ 'dash-a': SOURCE_DASHBOARD }, DASHBOARD_LIST));
+      expect(resolved[0].icon).toBe('mdi:link-variant');
+    });
   });
 
   it('ignores an incomplete reference (no ref_view)', async () => {
