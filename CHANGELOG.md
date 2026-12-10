@@ -3,6 +3,23 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 
+## [1.5.0](https://github.com/TheRealSimon42/simon42-dashboard-strategy/compare/v1.4.2...v1.5.0) (2026-12-08)
+
+
+### Features
+
+* **badges:** show garage door contacts as badges in room views (opt-in) ([#506](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/506)) ([bc8e1aa](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/bc8e1aaa89d97c8b3e63267237b27149a9b676fc))
+
+
+### Bug Fixes
+
+* **batteries:** keep batteries of hidden areas in the area-grouped view ([#507](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/507)) ([c81ad1a](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/c81ad1a9f0b40ab4dcb29cb9edec101928a58e4d))
+* **editor:** allow moving areas created after the order was saved ([#558](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/558)) ([2e4b4ae](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/2e4b4ae7188b601b21b917e9c25f4310a1461e87)), closes [#531](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/531)
+* **lights:** nest members of integration groups exposing group_entities ([#547](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/547)) ([0336214](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/03362145224a94c49e3e8a08dad7d55e89d40903))
+* load chunks from the path the strategy is installed under ([#559](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/559)) ([022b774](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/022b7744ad61669b627198b02b023a82d4d95926)), closes [#550](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/550) [#552](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/552)
+* **names:** show user-given entity names without the device prefix on HA 2026.11+ ([#564](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/564)) ([1f16f12](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/1f16f1295b94f605614bf3a8628e2345e79ce17f))
+* **rooms:** detect radon sensors as air-quality badges ([#521](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/521)) ([d16cfa7](https://github.com/TheRealSimon42/simon42-dashboard-strategy/commit/d16cfa7f7acccaf9f963e8d27ff9cdc62d460195)), closes [#464](https://github.com/TheRealSimon42/simon42-dashboard-strategy/issues/464)
+
 ## [1.4.2](https://github.com/TheRealSimon42/simon42-dashboard-strategy/compare/v1.4.1...v1.4.2) (2026-10-02)
 
 

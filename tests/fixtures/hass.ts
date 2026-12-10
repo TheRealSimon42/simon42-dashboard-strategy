@@ -20,11 +20,21 @@ interface EntityFixture {
   area_id?: string | null;
   device_id?: string | null;
   hidden_by?: string | null;
+  /** Display entry `hidden` (hass.entities) — what Registry checks */
+  hidden?: boolean;
   disabled_by?: string | null;
   platform?: string;
   labels?: string[];
   translation_key?: string | null;
   entity_category?: 'config' | 'diagnostic' | null;
+  /** Display entry `name` (hass.entities): the entity's own name without the
+   *  device — user-given or from the integration, HA does not tell which */
+  name?: string;
+  /** Display entry `next_name_part` (HA 2026.11+) */
+  next_name_part?: 'area' | 'device';
+  /** Full registry `name` (config/entity_registry/get_entries): set only when
+   *  the user gave the entity a name. Served by registryCallWS(). */
+  user_name?: string | null;
 }
 
 interface DeviceFixture {
@@ -62,6 +72,32 @@ export interface HassFixtureSpec {
   language?: string;
   /** Loaded HA integrations (hass.config.components), e.g. ['logbook'] */
   components?: string[];
+  /** hass.callWS — absent unless given (see registryCallWS) */
+  callWS?: (msg: { type: string; [key: string]: unknown }) => Promise<unknown>;
+  /** hass.formatEntityName (HA 2025.10+) — absent unless given */
+  formatEntityName?: (stateObj: { entity_id: string }, name?: unknown) => string;
+}
+
+/**
+ * callWS stand-in answering `config/entity_registry/get_entries` like HA:
+ * one entry per requested id (`name` = user_name or null), null for ids
+ * without a registry entry. Other commands reject.
+ */
+export function registryCallWS(
+  spec: HassFixtureSpec
+): (msg: { type: string; [key: string]: unknown }) => Promise<unknown> {
+  const userNames = new Map((spec.entities ?? []).map((e) => [e.entity_id, e.user_name ?? null]));
+  return function callWS(msg) {
+    if (msg.type !== 'config/entity_registry/get_entries') {
+      return Promise.reject(new Error(`unexpected command ${msg.type}`));
+    }
+    const ids = msg.entity_ids as string[];
+    return Promise.resolve(
+      Object.fromEntries(
+        ids.map((id) => [id, userNames.has(id) ? { entity_id: id, name: userNames.get(id) ?? null } : null])
+      )
+    );
+  };
 }
 
 /**
@@ -82,11 +118,14 @@ export function makeHass(spec: HassFixtureSpec = {}): HomeAssistant {
       area_id: e.area_id ?? null,
       device_id: e.device_id ?? null,
       hidden_by: e.hidden_by ?? null,
+      ...(e.hidden !== undefined ? { hidden: e.hidden } : {}),
       disabled_by: e.disabled_by ?? null,
       platform: e.platform,
       labels: e.labels ?? [],
       translation_key: e.translation_key ?? null,
       entity_category: e.entity_category ?? null,
+      ...(e.name !== undefined ? { name: e.name } : {}),
+      ...(e.next_name_part !== undefined ? { next_name_part: e.next_name_part } : {}),
     };
     entities[e.entity_id] = entry;
     states[e.entity_id] = {
@@ -122,6 +161,8 @@ export function makeHass(spec: HassFixtureSpec = {}): HomeAssistant {
     language: spec.language ?? 'en',
     locale: { language: spec.language ?? 'en' },
     config: { components: spec.components ?? [] },
+    ...(spec.callWS ? { callWS: spec.callWS } : {}),
+    ...(spec.formatEntityName ? { formatEntityName: spec.formatEntityName } : {}),
     // Anything else the code reads → cast-safe undefined
   } as unknown as HomeAssistant;
 }
