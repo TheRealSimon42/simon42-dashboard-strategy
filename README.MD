@@ -201,6 +201,8 @@ Die Hauptseite des Dashboards zeigt eine Übersicht mit folgenden Bereichen:
 
 **Uhr & Alarm** — Die Uhr wird standardmäßig angezeigt. Optional kann eine Alarmanlage daneben eingeblendet werden.
 
+**Größe der Uhr** *(ab v1.6.0)* — `clock_size` stellt die Uhr auf `small` (Standard, wie bisher), `medium` oder `large` — die Größen der HA-Uhrzeit-Karte. Einstellbar im Editor unter „Übersicht“, sobald die Uhr eingeschaltet ist.
+
 **Haus-Modus** *(ab v1.4.0)* — Optional erscheint direkt über dem Uhr/Alarm-Block ein Dropdown (Tile-Karte mit nativem `select-options`-Feature), das einen selbst angelegten `input_select`- oder `select`-Helfer anzeigt und schaltet — auch dann, wenn keine Alarmanlage konfiguriert ist. Die Strategy legt den Helfer **nicht** selbst an; du definierst die Modi selbst (Einstellungen → Geräte & Dienste → Helfer → Auswahl). Beispiel-Helfer `input_select.hausmodus` mit den Optionen „Smart Home", „Gast" und „Babysitter":
 
 ```yaml
@@ -264,6 +266,8 @@ strategy:
 **Nicht verfügbare Entitäten ausblenden** *(ab v1.4.0)* — Mit `hide_unavailable_entities` (Toggle im Editor) verschwinden generierte Karten und Badges dynamisch, solange ihre Entität `unavailable` oder `unknown` ist — inklusive Sections, deren Karten komplett betroffen sind, und passend nachgeführter Zusammenfassungs-Zähler. Sobald die Entität zurückkommt, erscheint alles wieder von selbst. Eigene Inhalte (`custom_cards`, `custom_sections`, `custom_views`) bleiben unangetastet.
 
 **Kompakte Anordnung der Abschnitte** *(ab v1.4.0)* — `dense_section_placement` füllt Lücken im Raster aller generierten Ansichten auf (dichte Anordnung). Abschnitte können dadurch von der konfigurierten Reihenfolge abweichen — deshalb opt-in.
+
+**Spaltenanzahl der Übersicht** *(ab v1.6.0)* — `overview_max_columns` legt fest, wie viele Abschnitte die Übersicht höchstens nebeneinander zeigt (1–10, Standard 3 wie bisher). Auf großen Wandtablets nutzen 4 oder 5 Spalten die Breite besser aus; HA zeigt nie mehr Spalten, als auf den Bildschirm passen. Einstellbar im Editor unter „Übersicht". Gilt nur für die Übersicht, nicht für Raum- und Zusammenfassungs-Ansichten.
 
 ### Bereiche & Räume
 
@@ -519,6 +523,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `show_clock_card` | boolean | `true` | — | Uhr auf der Übersicht |
+| `clock_size` | `small` \| `medium` \| `large` | `small` | v1.6.0 | Größe der Uhr auf der Übersicht (Werte der HA-Uhrzeit-Karte) |
 | `alarm_entity` | string | — | — | Alarm-Panel Entity neben der Uhr |
 | `house_mode_entity` | string | — | v1.4.0 | `input_select`/`select`-Helfer als Dropdown-Tile direkt über dem Uhr/Alarm-Block |
 | `show_search_card` | boolean | `false` | — | Such-Karte auf der Übersicht |
@@ -560,6 +565,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
 | `background` | object | — | v1.4.0 | Hintergrundbild für alle Views im HA-View-Schema (`image`, `opacity`, `attachment`, `size`, `alignment`, `repeat`) |
 | `dense_section_placement` | boolean | `false` | v1.4.0 | Lücken im Raster aller generierten Ansichten auffüllen (Abschnitte können von der konfigurierten Reihenfolge abweichen) |
+| `overview_max_columns` | number (1–10) | `3` | v1.6.0 | Höchstzahl der Abschnitts-Spalten der Übersicht (`max_columns` der Übersichts-View) |
 
 **Sections & Reihenfolge**
 
@@ -649,7 +655,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_window_contacts_in_rooms` | boolean | `true` | v1.3.5 | Fensterkontakte (`device_class: window`, ab v1.4.2 auch `opening`) als Badges in Raum-Views |
 | `show_door_contacts_in_rooms` | boolean | `true` | v1.3.5 | Türkontakte als Badges in Raum-Views |
 | `show_garage_door_contacts_in_rooms` | boolean | `false` | v1.5.0 | Garagentor-Kontakte (`device_class: garage_door`) als Badges in Raum-Views (opt-in) |
-| `hide_unavailable_in_rooms` | boolean | `true` | v1.4.0 | Nicht verfügbare Entitäten in Raum-Views ausblenden |
+| `hide_unavailable_in_rooms` | boolean | `true` | v1.4.0 | Entitäten mit Status `unavailable` beim Aufbau der Raum-Views auslassen (nur Raum-Views, Raum-Pins ausgenommen, wirkt nach dem Neuladen). `unknown` blendet nur `hide_unavailable_entities` aus, das auch in Raum-Views gilt |
 | `room_visibility` | object | `{}` | v1.4.0 | Raum-Views nur bei bestimmtem Entity-Zustand anzeigen |
 | `security_extra_entities` | string[] | `[]` | v1.4.0 | Zusätzliche Entitäten für die Sicherheits-View (z.B. Backofen) |
 

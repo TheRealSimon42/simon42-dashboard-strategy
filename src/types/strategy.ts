@@ -147,6 +147,7 @@ export interface Simon42StrategyConfig {
   // group_covers_by_floors is also on). Gives bare cover names ("Window") their
   // area context like the security view (#406)
   show_clock_card?: boolean; // default: true
+  clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true
   show_light_view?: boolean; // default: false — keep the /lights view
   // available even when show_light_summary is off (#391, battery pattern)
@@ -341,6 +342,7 @@ export interface Simon42StrategyConfig {
   summaries_columns?: 2 | 4; // default: 2
   hidden_section_headings?: HeadingKey[]; // default: []
   dense_section_placement?: boolean; // default: false — fill grid gaps in all generated sections views
+  overview_max_columns?: number; // default: 3 — max section columns of the overview (1..10)
 
   // Favorites display
   favorites_show_state?: boolean; // default: false
