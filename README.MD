@@ -63,7 +63,7 @@ Wenn dir die simon42 Dashboard Strategy hilft, unterstütze die Weiterentwicklun
 - **Etagen-Gruppierung** — Bereiche, Lichter und Rollos optional nach Etagen gliedern
 - **Favoriten** — Beliebige Entitäten als Kacheln auf der Übersicht anpinnen
 - **Alarm-Panel** — Optionale Alarmanlage neben der Uhr
-- **Granulare Filterung** — Per Label (`no-dboard` fürs Dashboard, `no_seclog` fürs Sicherheits-Logbuch), pro Bereich, pro Domain, pro Entity
+- **Granulare Filterung** — Per Label (`no-dboard` fürs Dashboard, `no_security` für die Sicherheits-Ansicht, `no_seclog` fürs Sicherheits-Logbuch), pro Bereich, pro Domain, pro Entity
 - **Teiloffene Rollos** — Optionale dritte Gruppe (Offen / Teiloffen / Geschlossen) mit Live-Übergängen
 - **Alert-Icons** — Optionale Alert-Badges auf Bereichskarten (Bewegung, Feuchtigkeit, Rauch, Wärme u.a.)
 - **Rauch-, Gas- & Hitzemelder** — In der Sicherheits-Übersicht, im Security-Summary-Count und als Badges in Raum-Views
@@ -151,6 +151,8 @@ Die Strategy generiert das Dashboard automatisch aus deiner Home Assistant Konfi
 <p align="center">
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/no-dboard-label.png" alt="Label no-dboard in Home Assistant erstellen" width="800" />
 </p>
+
+- **Label `no_security`** — Entitäten mit diesem Label verschwinden nur aus der **Sicherheits-Ansicht** (beide Layouts samt Aktivitäts-Verlauf) und werden in der **Sicherheits-Kachel** auf der Übersicht nicht mitgezählt. In den Raum-Ansichten und allen anderen Ansichten bleiben sie sichtbar — z.B. für Innentür-Kontakte, die im Raum nützlich, für die Sicherheit aber irrelevant sind.
 
 - **Im Strategy-Editor ausblenden** — Über das Konfigurationsmenü der Strategy können einzelne Entitäten pro Bereich und Domain individuell ein- und ausgeblendet werden. Das betrifft nur diese eine Strategy-Ansicht.
 
@@ -495,6 +497,7 @@ Entitäten können auf mehreren Ebenen gefiltert werden:
 |---------|-------|-------------|
 | Nicht sichtbar schalten | Global | Entität wird aus allen auto-generierten Strategies ausgeblendet |
 | Label `no-dboard` | Global | Entität wird nur aus simon42-Strategy-Dashboards ausgeblendet |
+| Label `no_security` | Sicherheit | Entität fehlt in Sicherheits-Ansicht und Sicherheits-Kachel, bleibt in Raum-Ansichten |
 | `groups_options.hidden` | Pro Bereich | Entität nur in bestimmtem Bereich ausblenden |
 | Entity Registry | Automatisch | Hidden/Disabled Entities werden ignoriert |
 | Entity Category | Automatisch | Config/Diagnostic Entities werden ignoriert |
@@ -544,8 +547,8 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_camera_events` | boolean | `false` | v1.4.0 | LLM Vision Ereignis-Timelines in der Kamera-Ansicht (Last-Hinweis siehe unten) |
 | `summaries_columns` | 2 \| 4 | `2` | — | Spalten-Layout der Zusammenfassungen |
 | `favorite_entities` | string[] | `[]` | — | Favoriten-Entitäten auf der Übersicht |
-| `favorites_show_state` | boolean | `false` | — | Zustand auf Favoriten-Kacheln anzeigen |
-| `favorites_hide_last_changed` | boolean | `false` | — | „Zuletzt geändert" auf Favoriten ausblenden |
+| `favorites_show_state` | boolean | `false` | — | Zustand auf Favoriten-Kacheln anzeigen; bei Szenen hat diese Option keinen Einfluss |
+| `favorites_hide_last_changed` | boolean | `false` | — | Separaten Zeitstempel „Zuletzt geändert" auf Favoriten ausblenden; bei Szenen steuert diese Option den Zeitpunkt der letzten Ausführung |
 | `light_favorite_entities` | string[] | `[]` | v1.4.0 | Schnellzugriffs-Reihe für Lieblingslampen auf der Übersicht |
 | `hide_unavailable_entities` | boolean | `false` | v1.4.0 | Karten/Badges mit `unavailable`/`unknown` dynamisch ausblenden — gilt für alle generierten Ansichten, eigene Inhalte bleiben unberührt |
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
@@ -628,8 +631,8 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_energy_in_rooms` | boolean | `false` | v1.4.0 | Energie-Block (Leistung/Energie/Wasser/Gas-Sensoren) in Raum-Views |
 | `room_pin_entities` | string[] | `[]` | — | Raum-Pin Entitäten |
 | `room_pins_first` | boolean | `false` | v1.3.5 | Raum-Pins ganz oben statt unten im Raum anzeigen |
-| `room_pins_show_state` | boolean | `false` | — | Zustand auf Raum-Pin-Kacheln anzeigen |
-| `room_pins_hide_last_changed` | boolean | `false` | — | „Zuletzt geändert" auf Raum-Pins ausblenden |
+| `room_pins_show_state` | boolean | `false` | — | Zustand auf Raum-Pin-Kacheln anzeigen; bei Szenen hat diese Option keinen Einfluss |
+| `room_pins_hide_last_changed` | boolean | `false` | — | Separaten Zeitstempel „Zuletzt geändert" auf Raum-Pins ausblenden; bei Szenen steuert diese Option den Zeitpunkt der letzten Ausführung |
 | `show_locks_in_rooms` | boolean | `false` | — | Schlösser in Raum-Views |
 | `show_cover_controls_in_rooms` | boolean | `true` | v1.4.0 | Hoch/Stopp/Runter-Sammel-Buttons an den Rollo- und Vorhang-Überschriften in Raum-Views (Fenster/Türen/Garagentore ausgenommen) |
 | `show_switches_section_in_rooms` | boolean | `false` | v1.4.0 | Schalter & smarte Steckdosen als eigener Abschnitt „Schalter & Steckdosen“ statt unter „Sonstiges“ |
@@ -639,6 +642,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `camera_live_toggle` | boolean | `false` | v1.4.0 | Raum-Kameras als Standbild mit Play/Stopp-Button statt automatischer Vorschau |
 | `show_window_contacts_in_rooms` | boolean | `true` | v1.3.5 | Fensterkontakte (`device_class: window`, ab v1.4.2 auch `opening`) als Badges in Raum-Views |
 | `show_door_contacts_in_rooms` | boolean | `true` | v1.3.5 | Türkontakte als Badges in Raum-Views |
+| `show_garage_door_contacts_in_rooms` | boolean | `false` | v1.5.0 | Garagentor-Kontakte (`device_class: garage_door`) als Badges in Raum-Views (opt-in) |
 | `hide_unavailable_in_rooms` | boolean | `true` | v1.4.0 | Nicht verfügbare Entitäten in Raum-Views ausblenden |
 | `room_visibility` | object | `{}` | v1.4.0 | Raum-Views nur bei bestimmtem Entity-Zustand anzeigen |
 | `security_extra_entities` | string[] | `[]` | v1.4.0 | Zusätzliche Entitäten für die Sicherheits-View (z.B. Backofen) |

@@ -1,0 +1,10 @@
+{
+  "domain": "s42_e2e",
+  "name": "Simon42 strategy E2E helper",
+  "version": "1.0.0",
+  "documentation": "https://github.com/TheRealSimon42/simon42-dashboard-strategy",
+  "dependencies": ["http"],
+  "codeowners": [],
+  "requirements": [],
+  "iot_class": "calculated"
+}

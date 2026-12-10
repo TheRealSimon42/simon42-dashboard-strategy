@@ -1,0 +1,56 @@
+name: E2E
+
+# Runs the built strategy in a real Home Assistant (Docker) and a real browser
+# (Playwright/Chromium), once per install layout. See "E2E Test" in CLAUDE.md.
+# Needs no secrets, so it runs the same for pull requests from forks.
+# Not a required check (yet): the repository rules are unchanged.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (${{ matrix.layout }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [hacs, marketplace]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Pull Home Assistant image
+        run: docker pull ghcr.io/home-assistant/home-assistant:stable
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E test
+        run: npm run test:e2e
+        env:
+          E2E_LAYOUT: ${{ matrix.layout }}
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-screenshots-${{ matrix.layout }}
+          path: e2e/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14

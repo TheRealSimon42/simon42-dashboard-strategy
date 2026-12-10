@@ -91,7 +91,22 @@ export interface HomeAssistant {
   formatEntityAttributeValue(stateObj: HassEntity, attribute: string, value?: any): string;
 
   formatEntityAttributeName(stateObj: HassEntity, attribute: string): string;
+
+  /**
+   * Entity name as HA's own cards show it (HA 2025.10+). Optional: absent on
+   * older versions. `name` takes a string or name parts (`{ type: 'entity' }`,
+   * `device`, `area`, `floor`, `parent_device`, `text`); without it HA uses
+   * its default parts.
+   */
+  formatEntityName?(stateObj: HassEntity, name?: EntityNameConfig, options?: { separator?: string }): string;
 }
+
+/** Name parts accepted by `hass.formatEntityName` and the tile card's `name`. */
+export type EntityNameItem =
+  | { type: 'floor' | 'area' | 'parent_device' | 'device' | 'entity' }
+  | { type: 'text'; text: string };
+
+export type EntityNameConfig = string | EntityNameItem | EntityNameItem[];
 
 // Re-export commonly used websocket types for convenience
 export type { HassEntities, HassEntity, HassConfig, HassServices, Connection, Auth, MessageBase, HassServiceTarget };

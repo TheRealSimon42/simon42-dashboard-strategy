@@ -11,7 +11,7 @@ const config: webpack.Configuration = {
     filename: 'simon42-dashboard-strategy.js',
     chunkFilename: 'simon42-dashboard-strategy-[name].[contenthash:8].js',
     path: path.resolve(import.meta.dirname, 'dist'),
-    // publicPath must match the HA resource URL path for async chunk loading
+    // Fallback only: src/public-path.ts derives the real path at runtime
     publicPath: '/hacsfiles/simon42-dashboard-strategy/',
   },
   resolve: {
