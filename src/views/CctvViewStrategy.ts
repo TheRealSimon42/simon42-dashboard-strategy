@@ -28,6 +28,7 @@ import { localize } from '../utils/localize';
 import { debugLog } from '../utils/debug';
 import { defineViewStrategy } from './view-strategy-base';
 import { densePlacement } from '../utils/view-builder';
+import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
 
 // -- Camera stream preference (Reolink) --------------------------------
 // Reolink exposes several camera entities per device (sub/main streams,
@@ -260,8 +261,7 @@ function pickPrimaryCameras(cameraIds: string[]): string[] {
 }
 
 function cameraDisplayName(cameraId: string, hass: HomeAssistant): string {
-  const friendly = stateFor(hass, cameraId)?.attributes.friendly_name;
-  return typeof friendly === 'string' && friendly ? friendly : cameraId;
+  return getEntityDisplayName(cameraId, hass);
 }
 
 /** Resolve a camera block's area (camera entity first, then its device). */
@@ -654,6 +654,8 @@ async function generateCctvView(
 ): Promise<LovelaceViewConfig> {
   // Ensure Registry is initialized (idempotent — no-op if already done)
   Registry.initialize(hass, config.config || {});
+  // User-given camera names (#540)
+  await primeUserEntityNames(hass, Registry.getVisibleEntityIdsForDomain('camera'));
 
   const sections = await buildCctvSections(hass, config.config || {});
   return { type: 'sections', max_columns: 3, ...densePlacement(config.config), sections };

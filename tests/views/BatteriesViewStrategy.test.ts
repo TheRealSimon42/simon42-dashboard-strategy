@@ -16,7 +16,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 
 import { Registry } from '../../src/Registry';
-import { makeHass, type HassFixtureSpec } from '../fixtures/hass';
+import { makeHass, registryCallWS, type HassFixtureSpec } from '../fixtures/hass';
+import { resetEntityNameCacheForTesting } from '../../src/utils/entity-names';
 import type { HomeAssistant } from '../../src/types/homeassistant';
 import type { AreaRegistryEntry } from '../../src/types/registries';
 import type { LovelaceCardConfig, LovelaceSectionConfig } from '../../src/types/lovelace';
@@ -173,5 +174,56 @@ describe('group_batteries_by_areas — full generate()', () => {
     expect(headingTexts).toContain('Wohnzimmer');
     expect(headingTexts).toContain('Kueche');
     expect(headingTexts).toContain('No area');
+  });
+
+  it('keeps batteries of areas hidden on the overview in the grouped view', async () => {
+    const hass = initRegistry(makeHass(batterySpec()));
+
+    const view = await BatteriesStrategy.generate(
+      { config: { group_batteries_by_areas: true, areas_display: { hidden: ['wohnzimmer'], order: [] } } },
+      hass,
+    );
+    const list = (view.sections ?? []).flatMap((s) => s.cards ?? []);
+    const headingTexts = list.filter((c) => c.type === 'heading').map((c) => c.heading);
+
+    expect(headingTexts).toContain('Wohnzimmer');
+    expect(list.some((c) => c.entity === 'sensor.woon_batt')).toBe(true);
+    // Every counted battery is rendered as a tile
+    const counted = list.filter((c) => c.type === 'tile').length;
+    expect(counted).toBe(3);
+  });
+});
+
+describe('area name prefix with user-given entity names (#540)', () => {
+  it('prefixes the user-given name instead of the device-prefixed friendly_name', async () => {
+    const spec: HassFixtureSpec = {
+      areas: [{ area_id: 'wohnzimmer', name: 'Wohnzimmer' }],
+      devices: [{ id: 'dev_co2', area_id: 'wohnzimmer', name: 'Carbon dioxide' }],
+      entities: [
+        {
+          entity_id: 'sensor.carbon_dioxide_battery',
+          device_id: 'dev_co2',
+          state: '5',
+          attributes: { device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Carbon dioxide CO2 Batterie' },
+          user_name: 'CO2 Batterie',
+        },
+        {
+          entity_id: 'sensor.outside_temperature_battery',
+          area_id: 'wohnzimmer',
+          state: '6',
+          attributes: { device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Outside Temperature Battery' },
+          user_name: null,
+        },
+      ],
+    };
+    resetEntityNameCacheForTesting();
+    const hass = initRegistry(makeHass({ ...spec, callWS: registryCallWS(spec) }));
+
+    const view = await BatteriesStrategy.generate({ config: { show_area_in_battery_view: true } }, hass);
+    const tiles = (view.sections ?? []).flatMap((s) => s.cards ?? []).filter((c) => c.type === 'tile');
+    const names = new Map(tiles.map((t) => [t.entity, t.name]));
+    expect(names.get('sensor.carbon_dioxide_battery')).toBe('Wohnzimmer • CO2 Batterie');
+    // Integration names keep their device prefix, as before
+    expect(names.get('sensor.outside_temperature_battery')).toBe('Wohnzimmer • Outside Temperature Battery');
   });
 });
