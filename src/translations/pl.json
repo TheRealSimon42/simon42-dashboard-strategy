@@ -505,6 +505,8 @@
     "domain_group_disabled_hint": "Wyłączone globalnie — włącz przełącznik w ustawieniach pomieszczenia powyżej.",
     "dense_section_placement": "Gęste rozmieszczanie sekcji",
     "dense_section_placement_desc": "Wypełnia wolne miejsca w siatce wszystkich wygenerowanych widoków (układ podobny do masonry). W efekcie sekcje mogą odbiegać od skonfigurowanej kolejności.",
+    "overview_max_columns": "Maks. kolumn przeglądu",
+    "overview_max_columns_desc": "Ile sekcji przegląd pokazuje obok siebie (1–10, domyślnie 3). Na dużych ekranach 4 lub 5 lepiej wykorzystują szerokość; HA nigdy nie pokazuje więcej kolumn, niż mieści się na ekranie.",
     "camera_live_toggle": "Transmisja na żywo po naciśnięciu przycisku odtwarzania (nowa karta kamery)",
     "camera_live_toggle_desc": "Kamery w pomieszczeniach zaczynają od obrazu statycznego i uruchamiają transmisję dopiero po dotknięciu przycisku odtwarzania — oszczędza to pasmo, np. na tabletach ściennych. Domyślnie wyłączone: kamery zachowują się jak wcześniej (automatycznie odświeżany podgląd).",
     "show_maintenance_summary": "Pokaż podsumowanie konserwacji — eksperymentalne",
