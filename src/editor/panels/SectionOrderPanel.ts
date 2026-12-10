@@ -22,6 +22,7 @@ import type {
   WeatherPresentation,
   HeadingKey,
 } from '../../types/strategy';
+import { ALL_HEADING_KEYS } from '../../types/strategy';
 import { SECTION_META_BY_KEY, isSectionHiddenByConfig } from '../../sections/section-registry';
 import { customSectionHasCards } from '../../sections/CustomSections';
 import { localize } from '../../utils/localize';
@@ -331,9 +332,7 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
           <div class="description" style="margin-left: 0; margin-bottom: 8px;">
             ${localize('editor.hide_section_headings_desc')}
           </div>
-          ${(
-            ['overview', 'summaries', 'favorites', 'custom_cards', 'areas', 'areas_other', 'weather', 'energy'] as const
-          ).map(
+          ${ALL_HEADING_KEYS.map(
             (hk) => html`
             <div class="form-row">
               <input type="checkbox" id="hide-heading-${hk}"
@@ -418,7 +417,7 @@ export function renderSectionOrderPanel(host: StrategyEditorHost): TemplateResul
   `;
 }
 
-function toggleHiddenHeading(host: StrategyEditorHost, key: HeadingKey, hide: boolean): void {
+export function toggleHiddenHeading(host: StrategyEditorHost, key: HeadingKey, hide: boolean): void {
   const current = new Set<HeadingKey>(host._config.hidden_section_headings || []);
   if (hide) {
     current.add(key);

@@ -240,6 +240,8 @@ Automations-Idee: Anwesenheits-Automationen zusätzlich auf den Modus bedingen �
 | Staubsauger | Saugroboter & Mähroboter mit Status |
 | Wartung | Anstehende Updates & niedrige Batterien auf einen Blick |
 
+Ihre Überschriften lassen sich wie die der übrigen Sections einzeln ausblenden *(ab v1.6.0)* — im Editor unter „Abschnitts-Überschriften ausblenden“ oder per YAML, z.B. `hidden_section_headings: [vacuums]`. Die Karten der Section bleiben dabei stehen.
+
 **Bedingte Sichtbarkeit** *(ab v1.4.0)* — Jede Section (und jede Raum-View) kann an einen Entity-Zustand geknüpft werden. Beispiel: Agenda nur an Werktagen anzeigen:
 
 ```yaml
@@ -264,6 +266,8 @@ strategy:
 **Nicht verfügbare Entitäten ausblenden** *(ab v1.4.0)* — Mit `hide_unavailable_entities` (Toggle im Editor) verschwinden generierte Karten und Badges dynamisch, solange ihre Entität `unavailable` oder `unknown` ist — inklusive Sections, deren Karten komplett betroffen sind, und passend nachgeführter Zusammenfassungs-Zähler. Sobald die Entität zurückkommt, erscheint alles wieder von selbst. Eigene Inhalte (`custom_cards`, `custom_sections`, `custom_views`) bleiben unangetastet.
 
 **Kompakte Anordnung der Abschnitte** *(ab v1.4.0)* — `dense_section_placement` füllt Lücken im Raster aller generierten Ansichten auf (dichte Anordnung). Abschnitte können dadurch von der konfigurierten Reihenfolge abweichen — deshalb opt-in.
+
+**Spaltenanzahl der Übersicht** *(ab v1.6.0)* — `overview_max_columns` legt fest, wie viele Abschnitte die Übersicht höchstens nebeneinander zeigt (1–10, Standard 3 wie bisher). Auf großen Wandtablets nutzen 4 oder 5 Spalten die Breite besser aus; HA zeigt nie mehr Spalten, als auf den Bildschirm passen. Einstellbar im Editor unter „Übersicht". Gilt nur für die Übersicht, nicht für Raum- und Zusammenfassungs-Ansichten.
 
 ### Bereiche & Räume
 
@@ -561,13 +565,14 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
 | `background` | object | — | v1.4.0 | Hintergrundbild für alle Views im HA-View-Schema (`image`, `opacity`, `attachment`, `size`, `alignment`, `repeat`) |
 | `dense_section_placement` | boolean | `false` | v1.4.0 | Lücken im Raster aller generierten Ansichten auffüllen (Abschnitte können von der konfigurierten Reihenfolge abweichen) |
+| `overview_max_columns` | number (1–10) | `3` | v1.6.0 | Höchstzahl der Abschnitts-Spalten der Übersicht (`max_columns` der Übersichts-View) |
 
 **Sections & Reihenfolge**
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `sections_order` | string[] | Standard-Reihenfolge | v1.3.5 | Reihenfolge der Übersichts-Sections (im Editor per Drag & Drop) |
-| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden |
+| `hidden_section_headings` | string[] | `[]` | v1.4.0 | Überschriften einzelner Sections ausblenden (Checkboxen im Editor unter „Abschnitts-Überschriften ausblenden“). Mögliche Werte: `overview`, `summaries`, `favorites`, `custom_cards`, `areas`, `areas_other`, `weather`, `energy`; ab v1.6.0 auch die Zusatz-Sections `plants`, `agenda`, `todos`, `persons`, `vacuums`, `maintenance` |
 | `section_visibility` | object | `{}` | v1.4.0 | Sections nur bei bestimmtem Entity-Zustand anzeigen (siehe oben) |
 | `show_weather` | boolean | `true` | — | Wetter-Section |
 | `weather_entity` | string | auto | v1.4.0 | Explizite Wetter-Entität (Standard: automatische Erkennung) |

@@ -33,7 +33,13 @@ export type HeadingKey =
   | 'areas'
   | 'areas_other'
   | 'weather'
-  | 'energy';
+  | 'energy'
+  | 'plants'
+  | 'agenda'
+  | 'todos'
+  | 'persons'
+  | 'vacuums'
+  | 'maintenance';
 
 export const ALL_HEADING_KEYS: HeadingKey[] = [
   'overview',
@@ -44,6 +50,12 @@ export const ALL_HEADING_KEYS: HeadingKey[] = [
   'areas_other',
   'weather',
   'energy',
+  'plants',
+  'agenda',
+  'todos',
+  'persons',
+  'vacuums',
+  'maintenance',
 ];
 
 // -- Stack Ordering (per-area room view) ------------------------------
@@ -327,6 +339,7 @@ export interface Simon42StrategyConfig {
   summaries_columns?: 2 | 4; // default: 2
   hidden_section_headings?: HeadingKey[]; // default: []
   dense_section_placement?: boolean; // default: false — fill grid gaps in all generated sections views
+  overview_max_columns?: number; // default: 3 — max section columns of the overview (1..10)
 
   // Favorites display
   favorites_show_state?: boolean; // default: false
