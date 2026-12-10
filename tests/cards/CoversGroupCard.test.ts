@@ -30,6 +30,11 @@ interface CoversCardInternals {
   _stripCoverType(entityId: string): string;
   _primeDisplayNames(entityIds: Iterable<string>): void;
   _tileCards: Map<string, { setConfig(config: Record<string, unknown>): void }>;
+  _getRelevantCovers(): string[];
+  _buildHierarchy(covers: string[]): {
+    topLevelIds: string[];
+    nodes: Map<string, { entityId: string; childIds: string[] }>;
+  };
 }
 
 const defined = new Map<string, new () => CoversCardInternals>();
@@ -239,5 +244,98 @@ describe('combined group heading (group_covers_by_state: false, #444)', () => {
     };
     card.willUpdate(new Map([['hass', undefined]]));
     expect(card._getRelevantCovers().sort()).toEqual(['cover.bad', 'cover.flur', 'cover.kammer', 'cover.wohnzimmer']);
+  });
+});
+
+describe('nested cover groups (#536)', () => {
+  function groupSpec(memberAttribute: 'entity_id' | 'group_entities'): HassFixtureSpec {
+    return {
+      entities: [
+        {
+          entity_id: 'cover.wohnzimmer_alle',
+          state: 'open',
+          attributes: {
+            device_class: 'shutter',
+            [memberAttribute]: ['cover.wohnzimmer_links', 'cover.wohnzimmer_rechts'],
+          },
+        },
+        { entity_id: 'cover.wohnzimmer_links', state: 'open', attributes: { device_class: 'shutter' } },
+        { entity_id: 'cover.wohnzimmer_rechts', state: 'open', attributes: { device_class: 'shutter' } },
+        { entity_id: 'cover.kueche', state: 'open', attributes: { device_class: 'shutter' } },
+      ],
+    };
+  }
+
+  function hierarchyFor(memberAttribute: 'entity_id' | 'group_entities', cardConfig: Record<string, unknown>) {
+    Registry.resetForTesting();
+    const groupHass = makeHass(groupSpec(memberAttribute));
+    Registry.initialize(groupHass, {});
+    const card = makeCard(groupHass, { config: {}, group_by_areas: false, ...cardConfig });
+    // willUpdate fills the filtered source list; call the filter directly
+    (card as unknown as { _cachedFilteredIds: Set<string> })._cachedFilteredIds = new Set(
+      card._getFilteredCoverEntities(groupHass)
+    );
+    return card._buildHierarchy(card._getRelevantCovers());
+  }
+
+  it('nests the members of a cover group (entity_id attribute)', () => {
+    const { topLevelIds, nodes } = hierarchyFor('entity_id', { nested_groups: true });
+    expect(topLevelIds).toContain('cover.wohnzimmer_alle');
+    expect(topLevelIds).toContain('cover.kueche');
+    expect(topLevelIds).not.toContain('cover.wohnzimmer_links');
+    expect(topLevelIds).not.toContain('cover.wohnzimmer_rechts');
+    expect([...(nodes.get('cover.wohnzimmer_alle')?.childIds ?? [])].sort()).toEqual([
+      'cover.wohnzimmer_links',
+      'cover.wohnzimmer_rechts',
+    ]);
+  });
+
+  it('nests the members of an integration group (group_entities attribute)', () => {
+    const { topLevelIds, nodes } = hierarchyFor('group_entities', { nested_groups: true });
+    expect(topLevelIds).not.toContain('cover.wohnzimmer_links');
+    expect(nodes.get('cover.wohnzimmer_alle')?.childIds).toHaveLength(2);
+  });
+
+  it('nests members of any state in the combined list (group_covers_by_state: false)', () => {
+    const spec = groupSpec('entity_id');
+    const links = spec.entities?.find((e) => e.entity_id === 'cover.wohnzimmer_links');
+    links!.state = 'closed';
+    Registry.resetForTesting();
+    const groupHass = makeHass(spec);
+    Registry.initialize(groupHass, {});
+    const card = makeCard(groupHass, { config: {}, group_by_areas: false, group_type: 'all', nested_groups: true });
+    (card as unknown as { _cachedFilteredIds: Set<string> })._cachedFilteredIds = new Set(
+      card._getFilteredCoverEntities(groupHass)
+    );
+    const { topLevelIds, nodes } = card._buildHierarchy(card._getRelevantCovers());
+    expect([...topLevelIds].sort()).toEqual(['cover.kueche', 'cover.wohnzimmer_alle']);
+    expect(nodes.get('cover.wohnzimmer_alle')?.childIds).toHaveLength(2);
+  });
+
+  it('follows covers_closed_position: a nearly closed member leaves the open group block', () => {
+    const spec = groupSpec('entity_id');
+    const links = spec.entities?.find((e) => e.entity_id === 'cover.wohnzimmer_links');
+    links!.attributes = { ...links!.attributes, current_position: 5 };
+    Registry.resetForTesting();
+    const groupHass = makeHass(spec);
+    Registry.initialize(groupHass, {});
+    const card = makeCard(groupHass, {
+      config: {},
+      group_by_areas: false,
+      group_type: 'open',
+      closed_position: 10,
+      nested_groups: true,
+    });
+    (card as unknown as { _cachedFilteredIds: Set<string> })._cachedFilteredIds = new Set(
+      card._getFilteredCoverEntities(groupHass)
+    );
+    const { nodes } = card._buildHierarchy(card._getRelevantCovers());
+    expect(nodes.get('cover.wohnzimmer_alle')?.childIds).toEqual(['cover.wohnzimmer_rechts']);
+  });
+
+  it('keeps the flat list (group and members side by side) without the option', () => {
+    const { topLevelIds, nodes } = hierarchyFor('entity_id', {});
+    expect(topLevelIds).toHaveLength(4);
+    expect(nodes.get('cover.wohnzimmer_alle')?.childIds).toEqual([]);
   });
 });

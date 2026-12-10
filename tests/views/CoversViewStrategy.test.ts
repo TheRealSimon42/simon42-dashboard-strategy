@@ -124,3 +124,21 @@ describe('covers view — group_covers_by_state (#444)', () => {
     expect(cards.at(2)?.heading_all).toBeTruthy();
   });
 });
+
+describe('covers view — nested cover groups (#536)', () => {
+  it('passes no nested_groups key by default', async () => {
+    const cards = await coverCards({});
+    for (const card of cards) {
+      expect(card).not.toHaveProperty('nested_groups');
+    }
+  });
+
+  it('passes nested_groups to every group card with nested_cover_groups', async () => {
+    const cards = await coverCards({ nested_cover_groups: true, show_partially_open_covers: true });
+    // open + partially open + closed for covers, awnings and windows
+    expect(cards).toHaveLength(9);
+    for (const card of cards) {
+      expect(card.nested_groups).toBe(true);
+    }
+  });
+});

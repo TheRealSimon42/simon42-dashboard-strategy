@@ -319,6 +319,8 @@
     "group_covers_by_areas_desc": "Groups covers in the covers view by area. Each area gets its own heading (nested under the floor when \"Group covers by floors\" is also on), giving bare cover names like \"Window\" their room context. Keeps the open/closed split and the batch buttons; applies to the main group as well as awnings and windows.",
     "group_covers_by_state": "Group covers by open and closed",
     "group_covers_by_state_desc": "Splits the covers view into open and closed (and optionally partially open) covers. When off, all covers of a kind share one list with batch buttons to open and close; floor and area grouping stay, and \"Show partially open covers separately\" has no effect. Awnings and windows each get their own list.",
+    "nested_cover_groups": "Show nested cover groups",
+    "nested_cover_groups_desc": "Shows cover groups as expandable containers with their member covers underneath instead of the group and its members side by side. Collapsed by default. Applies to the covers view.",
     "hide_completed_todos": "Hide completed to-do items",
     "hide_completed_todos_desc": "Hides the completed-items section in generated to-do cards.",
     "show_security_summary": "Show security summary",

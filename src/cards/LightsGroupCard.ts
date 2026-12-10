@@ -12,6 +12,12 @@ import { stripAreaName, getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
+import {
+  buildGroupHierarchy,
+  flatGroupHierarchy,
+  type GroupHierarchy,
+  type GroupHierarchyNode,
+} from '../utils/group-hierarchy';
 
 declare global {
   interface Window {
@@ -53,11 +59,6 @@ interface FloorGroup {
   floorIcon: string;
   lights: string[];
   areas: LightsAreaGroup[]; // populated only when group_by_areas is on
-}
-
-interface LightHierarchyNode {
-  entityId: string;
-  childIds: string[];
 }
 
 interface LovelaceCardElement extends HTMLElement {
@@ -298,80 +299,13 @@ class Simon42LightsGroupCard extends LitElement {
     return undefined;
   }
 
-  private _getGroupChildIds(entityId: string, candidateSet: Set<string>): string[] {
-    const entityState = this._getState(entityId);
-    // Light groups list their members in `entity_id`; integration-provided
-    // groups such as Zigbee2MQTT groups use the `group_entities` attribute.
-    const members = entityState?.attributes?.entity_id ?? entityState?.attributes?.group_entities;
-    if (!Array.isArray(members)) return [];
-
-    const childIds = members.filter(
-      (id): id is string => typeof id === 'string' && id.startsWith('light.') && id !== entityId && candidateSet.has(id)
+  private _buildHierarchy(lightIds: string[]): GroupHierarchy {
+    if (this._config.nested_groups !== true) return flatGroupHierarchy(lightIds);
+    return buildGroupHierarchy(
+      lightIds,
+      (entityId) => this._getState(entityId),
+      (a, b) => this._sortEntities(a, b)
     );
-
-    return [...new Set(childIds)].sort((a, b) => this._sortEntities(a, b));
-  }
-
-  private _collectDescendants(
-    entityId: string,
-    rawChildren: Map<string, string[]>,
-    descendantCache: Map<string, Set<string>>,
-    visiting: Set<string>
-  ): Set<string> {
-    const cached = descendantCache.get(entityId);
-    if (cached) return cached;
-    if (visiting.has(entityId)) return new Set();
-
-    visiting.add(entityId);
-    const descendants = new Set<string>();
-    for (const childId of rawChildren.get(entityId) || []) {
-      descendants.add(childId);
-      for (const nestedId of this._collectDescendants(childId, rawChildren, descendantCache, visiting)) {
-        descendants.add(nestedId);
-      }
-    }
-    visiting.delete(entityId);
-    descendantCache.set(entityId, descendants);
-    return descendants;
-  }
-
-  private _buildHierarchy(lightIds: string[]): { topLevelIds: string[]; nodes: Map<string, LightHierarchyNode> } {
-    if (this._config.nested_groups !== true) {
-      const nodes = new Map<string, LightHierarchyNode>();
-      for (const entityId of lightIds) {
-        nodes.set(entityId, { entityId, childIds: [] });
-      }
-      return { topLevelIds: [...lightIds], nodes };
-    }
-
-    const candidateSet = new Set(lightIds);
-    const rawChildren = new Map<string, string[]>();
-    for (const entityId of lightIds) {
-      rawChildren.set(entityId, this._getGroupChildIds(entityId, candidateSet));
-    }
-
-    const descendantCache = new Map<string, Set<string>>();
-    const nodes = new Map<string, LightHierarchyNode>();
-    const allNestedChildIds = new Set<string>();
-    for (const entityId of lightIds) {
-      const directChildIds = rawChildren.get(entityId) || [];
-      const prunedChildIds = directChildIds.filter((childId) => {
-        return !directChildIds.some((siblingId) => {
-          if (siblingId === childId) return false;
-          return this._collectDescendants(siblingId, rawChildren, descendantCache, new Set<string>()).has(childId);
-        });
-      });
-      nodes.set(entityId, { entityId, childIds: prunedChildIds });
-      for (const childId of prunedChildIds) {
-        allNestedChildIds.add(childId);
-      }
-    }
-
-    const topLevelIds = lightIds
-      .filter((entityId) => !allNestedChildIds.has(entityId))
-      .sort((a, b) => this._sortEntities(a, b));
-
-    return { topLevelIds, nodes };
   }
 
   private _groupByFloors(lights: string[]): FloorGroup[] {
@@ -649,7 +583,7 @@ class Simon42LightsGroupCard extends LitElement {
     groupContainerElement: HTMLElement,
     entityId: string,
     childIds: string[],
-    nodes: Map<string, LightHierarchyNode>
+    nodes: Map<string, GroupHierarchyNode>
   ): void {
     const groupCardHostElement = groupContainerElement.querySelector('.group-card-slot') as HTMLElement;
     const groupCard = this._getOrCreateTileCard(entityId);
@@ -665,7 +599,7 @@ class Simon42LightsGroupCard extends LitElement {
     this._reconcileHierarchy(childContainerElement, childIds, nodes);
   }
 
-  private _reconcileHierarchy(container: HTMLElement, nodeIds: string[], nodes: Map<string, LightHierarchyNode>): void {
+  private _reconcileHierarchy(container: HTMLElement, nodeIds: string[], nodes: Map<string, GroupHierarchyNode>): void {
     let previousNode: ChildNode | null = null;
 
     for (const entityId of nodeIds) {
