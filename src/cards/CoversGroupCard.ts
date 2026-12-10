@@ -57,6 +57,14 @@ interface CoversGroupConfig {
   nested_groups?: boolean;
 }
 
+/** DOM parts of one expandable group block (nested_groups). */
+interface NestedGroupBlock {
+  root: HTMLElement;
+  cardSlot: HTMLElement;
+  toggle: HTMLElement;
+  children: HTMLElement;
+}
+
 interface CoversAreaGroup {
   areaId: string | null; // null = "no area" bucket
   areaName: string;
@@ -116,7 +124,7 @@ class Simon42CoversGroupCard extends LitElement {
   private _floorHeadingCards: Map<string, LovelaceCardElement> = new Map();
   private _areaHeadingCards: Map<string, LovelaceCardElement> = new Map();
   // nested_groups: expandable group blocks (keyed by the group's entity_id)
-  private _groupContainers: Map<string, HTMLElement> = new Map();
+  private _groupContainers: Map<string, NestedGroupBlock> = new Map();
   private _groupExpansion: Map<string, boolean> = new Map();
 
   static styles = css`
@@ -677,7 +685,7 @@ class Simon42CoversGroupCard extends LitElement {
     return this._groupExpansion.get(entityId) ?? false;
   }
 
-  private _getOrCreateGroupContainer(entityId: string): HTMLElement {
+  private _getOrCreateGroupContainer(entityId: string): NestedGroupBlock {
     const existing = this._groupContainers.get(entityId);
     if (existing) return existing;
 
@@ -711,8 +719,14 @@ class Simon42CoversGroupCard extends LitElement {
       childContainer.hidden = !expanded;
     });
 
-    this._groupContainers.set(entityId, container);
-    return container;
+    const block: NestedGroupBlock = {
+      root: container,
+      cardSlot: groupCardHost,
+      toggle: toggleButton,
+      children: childContainer,
+    };
+    this._groupContainers.set(entityId, block);
+    return block;
   }
 
   /** Place group blocks (group tile + nested members) and plain tiles in
@@ -721,22 +735,19 @@ class Simon42CoversGroupCard extends LitElement {
     let previousNode: ChildNode | null = null;
     for (const entityId of nodeIds) {
       const childIds = hierarchy.nodes.get(entityId)?.childIds || [];
-      const element: HTMLElement =
-        childIds.length > 0 ? this._getOrCreateGroupContainer(entityId) : this._getOrCreateTileCard(entityId);
+      const block = childIds.length > 0 ? this._getOrCreateGroupContainer(entityId) : null;
+      const element: HTMLElement = block ? block.root : this._getOrCreateTileCard(entityId);
       const nextSibling: ChildNode | null = previousNode ? previousNode.nextSibling : container.firstChild;
       if (element !== nextSibling) container.insertBefore(element, nextSibling);
       previousNode = element;
 
-      if (childIds.length > 0) {
-        const groupCardHostElement = element.querySelector('.group-card-slot') as HTMLElement;
+      if (block) {
         const groupCard = this._getOrCreateTileCard(entityId);
-        if (groupCard.parentNode !== groupCardHostElement) groupCardHostElement.replaceChildren(groupCard);
+        if (groupCard.parentNode !== block.cardSlot) block.cardSlot.replaceChildren(groupCard);
         const expanded = this._isExpanded(entityId);
-        const toggleButtonElement = element.querySelector('.group-toggle') as HTMLElement;
-        toggleButtonElement.setAttribute('aria-expanded', String(expanded));
-        const childContainerElement = element.querySelector('.group-children') as HTMLElement;
-        childContainerElement.hidden = !expanded;
-        this._reconcileHierarchy(childContainerElement, childIds, hierarchy);
+        block.toggle.setAttribute('aria-expanded', String(expanded));
+        block.children.hidden = !expanded;
+        this._reconcileHierarchy(block.children, childIds, hierarchy);
       }
     }
     while (previousNode && previousNode.nextSibling) {
@@ -798,9 +809,9 @@ class Simon42CoversGroupCard extends LitElement {
         this._tileCards.delete(id);
       }
     }
-    for (const [id, container] of this._groupContainers) {
+    for (const [id, block] of this._groupContainers) {
       if (!activeIds.has(id)) {
-        if (container.parentNode) container.parentNode.removeChild(container);
+        if (block.root.parentNode) block.root.parentNode.removeChild(block.root);
         this._groupContainers.delete(id);
       }
     }
