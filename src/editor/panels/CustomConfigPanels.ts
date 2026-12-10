@@ -16,7 +16,14 @@
    handler arrows (`(checked) => host._toggleChanged(...)`). */
 import { html, nothing, type TemplateResult } from 'lit';
 import yaml from 'js-yaml';
-import type { Simon42StrategyConfig, CustomView, CustomCard, CustomBadge, CustomSection } from '../../types/strategy';
+import type {
+  Simon42StrategyConfig,
+  CustomView,
+  CustomCard,
+  CustomBadge,
+  CustomSection,
+  SectionKey,
+} from '../../types/strategy';
 import { DEFAULT_SECTIONS_ORDER } from '../../types/strategy';
 import { SECTION_META_BY_KEY } from '../../sections/section-registry';
 import { localize } from '../../utils/localize';
@@ -96,6 +103,7 @@ function renderCustomCardItem(host: StrategyEditorHost, card: CustomCard, index:
             )}
           </select>
         </div>
+        ${renderCustomCardPosition(host, card, index)}
         <textarea rows="6" placeholder=${localize('editor.yaml_placeholder')}
           .value=${card.yaml || ''}
           style="width: 100%;"
@@ -106,6 +114,46 @@ function renderCustomCardItem(host: StrategyEditorHost, card: CustomCard, index:
       </div>
     </div>
   `;
+}
+
+// position: top|bottom (#514) only applies to built-in target sections —
+// the custom_cards section and custom_sections keep their own order.
+function renderCustomCardPosition(
+  host: StrategyEditorHost,
+  card: CustomCard,
+  index: number
+): TemplateResult | typeof nothing {
+  const target = card.target_section || 'custom_cards';
+  if (target === 'custom_cards' || !SECTION_META_BY_KEY.has(target as SectionKey)) return nothing;
+  const isTop = card.position === 'top';
+  return html`
+    <div class="custom-card-target">
+      <label>${localize('editor.custom_card_position')}:</label>
+      <select
+        @change=${(e: Event) => updateCustomCardPosition(host, index, (e.target as HTMLSelectElement).value)}>
+        <option value="bottom" ?selected=${!isTop}>${localize('editor.custom_card_position_bottom')}</option>
+        <option value="top" ?selected=${isTop}>${localize('editor.custom_card_position_top')}</option>
+      </select>
+    </div>
+  `;
+}
+
+// 'bottom' is the default — store no key for it, so existing configs stay
+// byte-identical after a round trip through the editor.
+function updateCustomCardPosition(host: StrategyEditorHost, index: number, value: string): void {
+  const customCards: CustomCard[] = [...(host._config.custom_cards || [])];
+  const existing = customCards.at(index);
+  if (!existing) return;
+  const updated: CustomCard = { ...existing };
+  if (value === 'top') {
+    updated.position = 'top';
+  } else {
+    delete updated.position;
+  }
+  customCards.splice(index, 1, updated);
+  const newConfig: Simon42StrategyConfig = { ...host._config, custom_cards: customCards };
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
 }
 
 function customCardsHeadingChanged(host: StrategyEditorHost, e: Event): void {

@@ -115,6 +115,22 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
       )}
       <div class="description">${localize('editor.nested_light_groups_desc')}</div>
 
+      ${
+        nestedLightGroups
+          ? html`
+        <div style="margin-left: 26px; margin-bottom: 8px;">
+          ${host._renderCheckbox(
+            'nested-light-groups-collapsed-in-rooms',
+            localize('editor.nested_light_groups_collapsed_in_rooms'),
+            host._config.nested_light_groups_collapsed_in_rooms === true,
+            (checked) => host._toggleChanged('nested_light_groups_collapsed_in_rooms', checked, false)
+          )}
+          <div class="description">${localize('editor.nested_light_groups_collapsed_in_rooms_desc')}</div>
+        </div>
+      `
+          : nothing
+      }
+
       ${host._renderCheckbox(
         'show-covers-summary',
         localize('editor.show_covers_summary'),

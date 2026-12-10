@@ -200,3 +200,87 @@ describe('Overview assembly: hidden_section_headings for opt-in sections (#517)'
     expect(todos?.cards?.map((c) => c.type)).toEqual([SWIPE_CARD.type]);
   });
 });
+
+// custom_cards[].position (#514): 'top' places an assigned card at the start
+// of a built-in section — for the overview section directly before the
+// summaries block. No position (or 'bottom') keeps today's append behavior.
+describe('Overview assembly: custom_cards position (#514)', () => {
+  const STATUS_CARD = { type: 'custom:status-card', id: 'status' };
+  const OTHER_CARD = { type: 'custom:other-card', id: 'other' };
+
+  function overviewTypes(sections: LovelaceSectionConfig[]): string[] {
+    const overview = sections.find((s) => s.cards?.some((c) => c.type === 'clock'));
+    return (overview?.cards ?? []).map((c) => String(c.type === 'heading' ? `heading:${String(c.heading)}` : c.type));
+  }
+
+  it('puts a top card of the overview section before the summaries', async () => {
+    const types = overviewTypes(
+      await generateSections({
+        custom_cards: [{ target_section: 'overview', position: 'top', parsed_config: STATUS_CARD }],
+      })
+    );
+    const cardIndex = types.indexOf(STATUS_CARD.type);
+    const summariesIndex = types.findIndex((t) => t.startsWith('heading:') && t !== types[0]);
+    expect(cardIndex).toBeGreaterThan(types.indexOf('clock'));
+    expect(summariesIndex).toBeGreaterThan(-1);
+    expect(cardIndex).toBeLessThan(summariesIndex);
+  });
+
+  it('keeps the card after the summaries without position (unchanged default)', async () => {
+    const types = overviewTypes(
+      await generateSections({
+        custom_cards: [{ target_section: 'overview', parsed_config: STATUS_CARD }],
+      })
+    );
+    expect(types.at(-1)).toBe(STATUS_CARD.type);
+  });
+
+  it('treats position bottom like no position', async () => {
+    const withBottom = await generateSections({
+      custom_cards: [{ target_section: 'overview', position: 'bottom', parsed_config: STATUS_CARD }],
+    });
+    Registry.resetForTesting();
+    const without = await generateSections({
+      custom_cards: [{ target_section: 'overview', parsed_config: STATUS_CARD }],
+    });
+    expect(withBottom).toEqual(without);
+  });
+
+  it('mixes top and bottom cards in one section', async () => {
+    const types = overviewTypes(
+      await generateSections({
+        custom_cards: [
+          { target_section: 'overview', parsed_config: OTHER_CARD },
+          { target_section: 'overview', position: 'top', parsed_config: STATUS_CARD },
+        ],
+      })
+    );
+    expect(types.indexOf(STATUS_CARD.type)).toBeLessThan(types.indexOf(OTHER_CARD.type));
+    expect(types.at(-1)).toBe(OTHER_CARD.type);
+  });
+
+  it('keeps a top card when the overview section has nothing else to show', async () => {
+    const sections = await generateSections({
+      show_clock_card: false,
+      show_light_summary: false,
+      show_covers_summary: false,
+      show_security_summary: false,
+      show_battery_summary: false,
+      custom_cards: [{ target_section: 'overview', position: 'top', parsed_config: STATUS_CARD }],
+    });
+    const overview = sections.find((s) => s.cards?.some((c) => c.type === STATUS_CARD.type));
+    expect(overview?.cards?.map((c) => c.type)).toEqual(['heading', STATUS_CARD.type]);
+  });
+
+  it('places a top card of another built-in section right below its heading', async () => {
+    const sections = await generateSections({
+      show_todos_section: true,
+      custom_cards: [
+        { target_section: 'todos', parsed_config: OTHER_CARD },
+        { target_section: 'todos', position: 'top', parsed_config: SWIPE_CARD },
+      ],
+    });
+    const todos = findTodosSection(sections);
+    expect(todos?.cards?.map((c) => c.type)).toEqual(['heading', SWIPE_CARD.type, OTHER_CARD.type]);
+  });
+});
