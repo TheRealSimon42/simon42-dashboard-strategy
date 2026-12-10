@@ -24,38 +24,14 @@ function securitySpec(): HassFixtureSpec {
       { area_id: 'flur', name: 'Flur' },
     ],
     devices: [
-      {
-        id: 'dev_cam',
-        area_id: 'garten',
-        manufacturer: 'Reolink',
-        name: 'Garten Kamera',
-        primary_config_entry: 'entry_a',
-        config_entries: ['entry_a'],
-      },
+      { id: 'dev_cam', area_id: 'garten', manufacturer: 'Reolink', name: 'Garten Kamera', primary_config_entry: 'entry_a', config_entries: ['entry_a'] },
     ],
     entities: [
       // Reolink device with two streams — must dedup to ONE lean card
-      {
-        entity_id: 'camera.garten_sub',
-        device_id: 'dev_cam',
-        platform: 'reolink',
-        translation_key: 'sub',
-        attributes: { friendly_name: 'Garten Kamera' },
-      },
-      {
-        entity_id: 'camera.garten_main',
-        device_id: 'dev_cam',
-        platform: 'reolink',
-        translation_key: 'main',
-        attributes: { friendly_name: 'Garten Kamera Klar' },
-      },
+      { entity_id: 'camera.garten_sub', device_id: 'dev_cam', platform: 'reolink', translation_key: 'sub', attributes: { friendly_name: 'Garten Kamera' } },
+      { entity_id: 'camera.garten_main', device_id: 'dev_cam', platform: 'reolink', translation_key: 'main', attributes: { friendly_name: 'Garten Kamera Klar' } },
       { entity_id: 'lock.haustuer', area_id: 'flur', state: 'locked' },
-      {
-        entity_id: 'binary_sensor.garten_fenster',
-        area_id: 'garten',
-        state: 'off',
-        attributes: { device_class: 'window' },
-      },
+      { entity_id: 'binary_sensor.garten_fenster', area_id: 'garten', state: 'off', attributes: { device_class: 'window' } },
       // No area — must land in the trailing bucket in area mode
       { entity_id: 'binary_sensor.keller_rauch', state: 'off', attributes: { device_class: 'smoke' } },
     ],
@@ -113,14 +89,20 @@ describe('cameras in security view', () => {
 
   it('keeps the category sections intact and renders cameras after them', () => {
     const sections = build(makeHass(securitySpec()), { show_cameras_in_security: true });
-    const lockTiles = allCards(sections).filter((c) => c.type === 'tile' && c.entity === 'lock.haustuer');
+    const lockTiles = allCards(sections).filter(
+      (c) => c.type === 'tile' && c.entity === 'lock.haustuer'
+    );
     expect(lockTiles).toHaveLength(1);
     expect(lockTiles[0].features).toEqual([{ type: 'lock-commands' }]);
 
     // Cameras come last in category mode (Simon's call — HA-like glance
     // stays, but the actionable device categories lead)
-    const cameraSectionIndex = sections.findIndex((s) => (s.cards || []).some((c) => c.type === 'picture-entity'));
-    const lockSectionIndex = sections.findIndex((s) => (s.cards || []).some((c) => c.entity === 'lock.haustuer'));
+    const cameraSectionIndex = sections.findIndex((s) =>
+      (s.cards || []).some((c) => c.type === 'picture-entity')
+    );
+    const lockSectionIndex = sections.findIndex((s) =>
+      (s.cards || []).some((c) => c.entity === 'lock.haustuer')
+    );
     expect(cameraSectionIndex).toBeGreaterThan(lockSectionIndex);
   });
 });
@@ -243,7 +225,9 @@ describe('activity sidebar', () => {
   it('returns undefined when disabled via show_security_activity', () => {
     const spec = securitySpec();
     spec.components = ['logbook'];
-    expect(buildSidebar(spec, { group_security_by_areas: true, show_security_activity: false })).toBeUndefined();
+    expect(
+      buildSidebar(spec, { group_security_by_areas: true, show_security_activity: false })
+    ).toBeUndefined();
   });
 
   it('category mode: leading section by default, end on request, sidebar only when grouped', () => {
@@ -391,12 +375,7 @@ describe('safety status sensors', () => {
     const spec = securitySpec();
     spec.entities?.push(
       // e.g. Versatile Thermostat per-room safety status
-      {
-        entity_id: 'binary_sensor.kinderzimmer_sicherheitsstatus',
-        area_id: 'flur',
-        state: 'off',
-        attributes: { device_class: 'safety' },
-      },
+      { entity_id: 'binary_sensor.kinderzimmer_sicherheitsstatus', area_id: 'flur', state: 'off', attributes: { device_class: 'safety' } },
       { entity_id: 'binary_sensor.keller_co', state: 'off', attributes: { device_class: 'carbon_monoxide' } }
     );
     const sections = build(makeHass(spec), {});
@@ -417,19 +396,9 @@ describe('relay-style opening sensors', () => {
     spec.entities?.push(
       // Shelly/SONOFF relay: the `opening` input mirrors the relay, not a door
       { entity_id: 'switch.flur_relais', device_id: 'dev_relay', state: 'on' },
-      {
-        entity_id: 'binary_sensor.flur_relais_eingang',
-        device_id: 'dev_relay',
-        state: 'off',
-        attributes: { device_class: 'opening' },
-      },
+      { entity_id: 'binary_sensor.flur_relais_eingang', device_id: 'dev_relay', state: 'off', attributes: { device_class: 'opening' } },
       // Generic contact without a switch sibling stays a window contact
-      {
-        entity_id: 'binary_sensor.flur_kontakt',
-        device_id: 'dev_contact',
-        state: 'off',
-        attributes: { device_class: 'opening' },
-      }
+      { entity_id: 'binary_sensor.flur_kontakt', device_id: 'dev_contact', state: 'off', attributes: { device_class: 'opening' } }
     );
     const cards = allCards(build(makeHass(spec), {}));
 
