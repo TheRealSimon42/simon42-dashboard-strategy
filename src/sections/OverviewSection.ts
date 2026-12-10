@@ -14,7 +14,7 @@ import { localize } from '../utils/localize';
 import { getViewVisibleUsers, userVisibilityConditions, unionVisibleUsers } from '../utils/view-visibility';
 import { summaryHiddenAreas } from '../utils/area-utils';
 import { tileStateContentOptions } from '../utils/tile-state-content';
-import { resolveClockSize } from '../utils/clock-size';
+import { resolveClockSize, type ClockSize } from '../utils/clock-size';
 
 /**
  * Spreadable user-visibility for a summary tile: the tile is the overview
@@ -63,6 +63,65 @@ export function createHouseModeCards(config: Simon42StrategyConfig): LovelaceCar
   ];
 }
 
+/** Domains a control tile may toggle on tap (#441). Deliberately narrow:
+ *  a one-tap toggle on a lock, cover or alarm would be a safety risk. */
+const CONTROL_DOMAINS = ['switch', 'input_boolean'];
+
+/**
+ * The configured control entities (#441) that can be rendered: only
+ * switch/input_boolean, known to HA (state or registry entry), each once,
+ * in the configured order. YAML may contain anything, so filter here.
+ */
+export function resolveControlEntities(config: Simon42StrategyConfig, hass: HomeAssistant): string[] {
+  const result: string[] = [];
+  for (const entityId of config.control_entities ?? []) {
+    if (result.includes(entityId)) continue;
+    // String(): hand-written YAML may contain non-string list items
+    if (!CONTROL_DOMAINS.includes(String(entityId).split('.').at(0) ?? '')) continue;
+    if (Object.hasOwn(hass.states, entityId) || Object.hasOwn(hass.entities, entityId)) result.push(entityId);
+  }
+  return result;
+}
+
+/**
+ * Clock, alarm and control tiles (#441) as one row. Only used when at least
+ * one control tile is configured — without controls the overview keeps its
+ * previous output unchanged. Three cards share the row as thirds (tiles
+ * vertical, two rows high, so names stay readable; layout from PR #442);
+ * otherwise every card is half width and the grid wraps, a single card
+ * takes the full width. The clock keeps the configured clock_size (#520).
+ */
+function createPrimaryRow(
+  clockSize: ClockSize | null,
+  alarmEntity: string | undefined,
+  controlEntities: string[]
+): LovelaceCardConfig[] {
+  const row: LovelaceCardConfig[] = [];
+  if (clockSize) row.push({ type: 'clock', clock_size: clockSize, show_seconds: false });
+  if (alarmEntity) row.push({ type: 'tile', entity: alarmEntity, vertical: false });
+  for (const entityId of controlEntities) {
+    row.push({
+      type: 'tile',
+      entity: entityId,
+      vertical: false,
+      tap_action: { action: 'toggle' },
+      hold_action: { action: 'more-info' },
+    });
+  }
+
+  // Thirds only with the small clock (or none): a medium/large clock
+  // overflows a third of the section width.
+  if (row.length === 3 && (clockSize === null || clockSize === 'small')) {
+    return row.map((card) => ({
+      ...card,
+      ...(card.type === 'tile' ? { vertical: true } : {}),
+      grid_options: { columns: 4, rows: 2 },
+    }));
+  }
+  const columns = row.length === 1 ? 'full' : 6;
+  return row.map((card) => ({ ...card, grid_options: { columns } }));
+}
+
 export function createOverviewSection(data: OverviewSectionParams): LovelaceSectionConfig | null {
   const { showSearchCard, config, hass } = data;
   const topCards = data.topCards ?? [];
@@ -72,11 +131,15 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
   // Check if alarm entity is configured
   const alarmEntity = config.alarm_entity;
   const clockSize = resolveClockSize(config);
+  const controlEntities = resolveControlEntities(config, hass);
 
   const cards: LovelaceCardConfig[] = [];
 
-  // Only show "Übersicht" heading if clock, alarm or house mode is visible
-  if ((showClockCard || alarmEntity || config.house_mode_entity) && !hidden.has('overview')) {
+  // Only show "Übersicht" heading if clock, alarm, controls or house mode is visible
+  if (
+    (showClockCard || alarmEntity || controlEntities.length > 0 || config.house_mode_entity) &&
+    !hidden.has('overview')
+  ) {
     cards.push({
       type: 'heading',
       heading: localize('sections.overview'),
@@ -85,7 +148,10 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
     });
   }
 
-  if (showClockCard) {
+  if (controlEntities.length > 0) {
+    // Control tiles (#441) share the row with clock and alarm
+    cards.push(...createPrimaryRow(showClockCard ? clockSize : null, alarmEntity, controlEntities));
+  } else if (showClockCard) {
     if (alarmEntity) {
       // Clock and alarm panel side-by-side
       cards.push({

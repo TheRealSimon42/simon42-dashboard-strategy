@@ -16,7 +16,7 @@ import type { Simon42StrategyConfig } from '../../types/strategy';
 import { localize } from '../../utils/localize';
 import { CLOCK_SIZES, DEFAULT_CLOCK_SIZE, resolveClockSize, type ClockSize } from '../../utils/clock-size';
 import { DEFAULT_OVERVIEW_MAX_COLUMNS, MAX_OVERVIEW_MAX_COLUMNS, overviewMaxColumns } from '../../utils/view-builder';
-import { getAlarmEntities, getSelectEntities } from '../entity-options';
+import { getAlarmEntities, getControlEntities, getSelectEntities } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 
 export function renderOverviewSection(host: StrategyEditorHost): TemplateResult {
@@ -30,6 +30,9 @@ export function renderOverviewSection(host: StrategyEditorHost): TemplateResult 
   const alarmEntities = getAlarmEntities(host._hass);
   const houseModeEntity = host._config.house_mode_entity || '';
   const selectEntities = getSelectEntities(host._hass);
+  const controlEntities = host._config.control_entities || [];
+  const controlOptions = getControlEntities(host._hass);
+  const controlNames = new Map(controlOptions.map((entity) => [entity.entity_id, entity.name]));
 
   return html`
 
@@ -92,6 +95,39 @@ export function renderOverviewSection(host: StrategyEditorHost): TemplateResult 
         </select>
       </div>
       <div class="description">${localize('editor.alarm_desc')}</div>
+
+      ${
+        controlEntities.length > 0
+          ? html`
+        <div class="entity-list-container" style="margin-bottom: 8px;">
+          ${controlEntities.map(
+            (entityId) => html`
+            <div class="entity-list-item" data-entity-id=${entityId}>
+              <span class="item-info">
+                <span class="item-name">${controlNames.get(entityId) || entityId}</span>
+                <span class="item-entity-id">${entityId}</span>
+              </span>
+              <button class="btn-remove" @click=${() => removeControlEntity(host, entityId)}>&#x2715;</button>
+            </div>
+          `
+          )}
+        </div>
+      `
+          : nothing
+      }
+      <div class="form-row">
+        <label for="control-entity-add" style="margin-right: 8px; min-width: 120px;">${localize('editor.control_entities')}</label>
+        <select id="control-entity-add"
+          style="flex: 1;"
+          .value=${''}
+          @change=${(e: Event) => addControlEntity(host, e)}>
+          <option value="" selected>${localize('editor.control_entities_add')}</option>
+          ${controlOptions
+            .filter((entity) => !controlEntities.includes(entity.entity_id))
+            .map((entity) => html`<option value=${entity.entity_id}>${entity.name}</option>`)}
+        </select>
+      </div>
+      <div class="description">${localize('editor.control_entities_desc')}</div>
 
       <div class="form-row">
         <label for="house-mode-entity" style="margin-right: 8px; min-width: 120px;">${localize('editor.house_mode_entity')}</label>
@@ -254,6 +290,28 @@ function alarmEntityChanged(host: StrategyEditorHost, e: Event): void {
     delete newConfig.alarm_entity;
   }
 
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
+function addControlEntity(host: StrategyEditorHost, e: Event): void {
+  const select = e.target as HTMLSelectElement;
+  const entityId = select.value;
+  // Back to the placeholder, so the next pick fires a change event again
+  select.value = '';
+  const current = host._config.control_entities || [];
+  if (!entityId || current.includes(entityId)) return;
+  const newConfig: Simon42StrategyConfig = { ...host._config, control_entities: [...current, entityId] };
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
+function removeControlEntity(host: StrategyEditorHost, entityId: string): void {
+  const next = (host._config.control_entities || []).filter((id) => id !== entityId);
+  const newConfig: Simon42StrategyConfig = { ...host._config };
+  // An empty list keeps the config clean (no key = existing behaviour)
+  if (next.length === 0) delete newConfig.control_entities;
+  else newConfig.control_entities = next;
   host._config = newConfig;
   host._fireConfigChanged(newConfig);
 }

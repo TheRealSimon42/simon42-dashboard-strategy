@@ -389,6 +389,9 @@ export interface Simon42StrategyConfig {
 
   // Special entities
   alarm_entity?: string;
+  control_entities?: string[]; // switch/input_boolean entities rendered as
+  // tap-to-toggle tiles in the clock/alarm row of the overview (#441).
+  // Default: unset = feature off, overview unchanged.
   house_mode_entity?: string; // input_select/select helper rendered as a
   // select-options dropdown tile directly above the alarm panel on the
   // overview (#414). The strategy never creates the helper — the user
