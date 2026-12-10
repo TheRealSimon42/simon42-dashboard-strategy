@@ -9,6 +9,7 @@ import type {
   LovelaceCardConfig,
   LovelaceSectionConfig,
   LovelaceViewSidebarConfig,
+  LovelaceCondition,
 } from '../types/lovelace';
 import type { FloorRegistryEntry } from '../types/registries';
 import type { CameraBlock } from './CctvViewStrategy';
@@ -198,6 +199,89 @@ const AREA_MODE_CATEGORY_ORDER: (keyof SecurityEntities)[] = [
   'safety',
 ];
 
+// -- "Open first" (security_open_first, #427) ----------------------------
+
+/**
+ * The state that counts as "open / active" per domain — the same states
+ * the security summary tile counts, so the tile number and the open
+ * section always agree.
+ */
+function openStateOf(entityId: string): string {
+  if (entityId.startsWith('lock.')) return 'unlocked';
+  if (entityId.startsWith('cover.')) return 'open';
+  return 'on';
+}
+
+function openCondition(entityId: string): LovelaceCondition {
+  return { condition: 'state', entity: entityId, state: openStateOf(entityId) };
+}
+
+function notOpenCondition(entityId: string): LovelaceCondition {
+  return { condition: 'state', entity: entityId, state_not: openStateOf(entityId) };
+}
+
+/** Visible while ANY of the conditions holds (single condition stays flat). */
+function anyOf(conditions: LovelaceCondition[]): LovelaceCondition[] {
+  if (conditions.length === 1) return conditions;
+  return [{ condition: 'or', conditions }];
+}
+
+/** One security tile with its entity — base config without visibility. */
+interface SecurityTile {
+  entityId: string;
+  card: LovelaceCardConfig;
+}
+
+/**
+ * Leading "open / active" section: per area a subtitle heading plus the
+ * tiles of its currently open entities. Everything is filtered at runtime
+ * through visibility conditions — the strategy is only regenerated on
+ * registry changes, so a generate-time state split would go stale.
+ */
+function buildOpenFirstSection(
+  areas: { area_id: string; name: string }[],
+  tilesByArea: Map<string, SecurityTile[]>,
+  unassignedTiles: SecurityTile[],
+  hiddenOnOverview: Set<string>
+): LovelaceSectionConfig | null {
+  const cards: LovelaceCardConfig[] = [
+    { type: 'heading', heading: localize('security.open_first'), heading_style: 'title', icon: 'mdi:shield-alert' },
+  ];
+  const allConditions: LovelaceCondition[] = [];
+
+  function pushGroup(heading: LovelaceCardConfig, tiles: SecurityTile[]): void {
+    if (tiles.length === 0) return;
+    const conditions = tiles.map(function tileOpen(tile) {
+      return openCondition(tile.entityId);
+    });
+    allConditions.push(...conditions);
+    cards.push({ ...heading, visibility: anyOf(conditions) });
+    for (const tile of tiles) {
+      cards.push({ ...tile.card, visibility: [openCondition(tile.entityId)] });
+    }
+  }
+
+  for (const area of areas) {
+    const tiles = tilesByArea.get(area.area_id);
+    if (!tiles) continue;
+    pushGroup(
+      {
+        type: 'heading',
+        heading: area.name,
+        heading_style: 'subtitle',
+        ...(hiddenOnOverview.has(area.area_id)
+          ? {}
+          : { tap_action: { action: 'navigate', navigation_path: area.area_id } }),
+      },
+      tiles
+    );
+  }
+  pushGroup({ type: 'heading', heading: localize('security.no_area'), heading_style: 'subtitle' }, unassignedTiles);
+
+  if (allConditions.length === 0) return null;
+  return { type: 'grid', column_span: 2, visibility: anyOf(allConditions), cards };
+}
+
 /**
  * HA-security-panel layout: one stacked section per floor (column_span 2
  * on a max_columns-3 view keeps them under each other), inside per area a
@@ -212,9 +296,17 @@ function buildAreaGroupedSections(
   entities: SecurityEntities,
   cameraBlocks: CameraBlock[]
 ): LovelaceSectionConfig[] {
+  // security_open_first (#427): open entities move into a leading section,
+  // the area blocks below keep the rest (runtime visibility conditions).
+  const openFirst = dashboardConfig.security_open_first === true;
+
   // cards per area, categories in fixed order; cameras lead each area
   const cardsByArea = new Map<string, LovelaceCardConfig[]>();
   const unassigned: LovelaceCardConfig[] = [];
+  // open-first bookkeeping: tiles per area and which areas hold a camera
+  const tilesByArea = new Map<string, SecurityTile[]>();
+  const unassignedTiles: SecurityTile[] = [];
+  const cameraAreas = new Set<string | null>();
 
   function push(areaId: string | null, card: LovelaceCardConfig): void {
     if (!areaId) {
@@ -226,13 +318,50 @@ function buildAreaGroupedSections(
     cardsByArea.set(areaId, list);
   }
 
+  function pushTile(areaId: string | null, tile: SecurityTile): void {
+    if (!areaId) {
+      unassignedTiles.push(tile);
+      return;
+    }
+    const list = tilesByArea.get(areaId) || [];
+    list.push(tile);
+    tilesByArea.set(areaId, list);
+  }
+
   for (const block of cameraBlocks) {
-    push(cameraBlockAreaId(block), leanCameraCard(block));
+    const areaId = cameraBlockAreaId(block);
+    cameraAreas.add(areaId);
+    push(areaId, leanCameraCard(block));
   }
   for (const category of AREA_MODE_CATEGORY_ORDER) {
     for (const id of categoryEntities(entities, category)) {
-      push(resolveAreaId(id), securityTileCard(id, category));
+      const areaId = resolveAreaId(id);
+      const card = securityTileCard(id, category);
+      if (!openFirst) {
+        push(areaId, card);
+        continue;
+      }
+      pushTile(areaId, { entityId: id, card });
+      push(areaId, { ...card, visibility: [notOpenCondition(id)] });
     }
+  }
+
+  /**
+   * Open-first: a block without cameras shows only while at least one of
+   * its entities is NOT open — otherwise just its heading would remain.
+   */
+  function closedVisibility(
+    tiles: SecurityTile[],
+    hasCamera: boolean
+  ): { visibility: LovelaceCondition[] } | Record<string, never> {
+    if (!openFirst || hasCamera || tiles.length === 0) return {};
+    return {
+      visibility: anyOf(
+        tiles.map(function tileClosed(tile) {
+          return notOpenCondition(tile.entityId);
+        })
+      ),
+    };
   }
 
   // Bucket the ordered visible areas by floor — first-seen order keeps
@@ -269,6 +398,13 @@ function buildAreaGroupedSections(
   // "Areas" then; floorless areas get "Other areas" among floors.
   const multipleBuckets = buckets.length > 1;
   const sections: LovelaceSectionConfig[] = [];
+  if (openFirst) {
+    const orderedAreas = buckets.flatMap(function bucketAreas(bucket) {
+      return bucket.areas;
+    });
+    const openSection = buildOpenFirstSection(orderedAreas, tilesByArea, unassignedTiles, hiddenOnOverview);
+    if (openSection) sections.push(openSection);
+  }
   for (const bucket of buckets) {
     const floor = bucket.floorId
       ? (Reflect.get(hass.floors, bucket.floorId) as FloorRegistryEntry | undefined)
@@ -281,7 +417,13 @@ function buildAreaGroupedSections(
         ...(floor?.icon ? { icon: floor.icon } : {}),
       },
     ];
+    const floorTiles: SecurityTile[] = [];
+    let floorHasCamera = false;
     for (const area of bucket.areas) {
+      const areaTiles = tilesByArea.get(area.area_id) || [];
+      const areaHasCamera = cameraAreas.has(area.area_id);
+      floorTiles.push(...areaTiles);
+      floorHasCamera = floorHasCamera || areaHasCamera;
       // Areas hidden on the overview have no room view — their heading
       // must not link into a non-existent path.
       cards.push({
@@ -291,16 +433,18 @@ function buildAreaGroupedSections(
         ...(hiddenOnOverview.has(area.area_id)
           ? {}
           : { tap_action: { action: 'navigate', navigation_path: area.area_id } }),
+        ...closedVisibility(areaTiles, areaHasCamera),
       });
       cards.push(...(cardsByArea.get(area.area_id) || []));
     }
-    sections.push({ type: 'grid', column_span: 2, cards });
+    sections.push({ type: 'grid', column_span: 2, ...closedVisibility(floorTiles, floorHasCamera), cards });
   }
 
   if (unassigned.length > 0) {
     sections.push({
       type: 'grid',
       column_span: 2,
+      ...closedVisibility(unassignedTiles, cameraAreas.has(null)),
       cards: [
         {
           type: 'heading',

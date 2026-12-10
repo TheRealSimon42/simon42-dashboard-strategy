@@ -24,14 +24,38 @@ function securitySpec(): HassFixtureSpec {
       { area_id: 'flur', name: 'Flur' },
     ],
     devices: [
-      { id: 'dev_cam', area_id: 'garten', manufacturer: 'Reolink', name: 'Garten Kamera', primary_config_entry: 'entry_a', config_entries: ['entry_a'] },
+      {
+        id: 'dev_cam',
+        area_id: 'garten',
+        manufacturer: 'Reolink',
+        name: 'Garten Kamera',
+        primary_config_entry: 'entry_a',
+        config_entries: ['entry_a'],
+      },
     ],
     entities: [
       // Reolink device with two streams — must dedup to ONE lean card
-      { entity_id: 'camera.garten_sub', device_id: 'dev_cam', platform: 'reolink', translation_key: 'sub', attributes: { friendly_name: 'Garten Kamera' } },
-      { entity_id: 'camera.garten_main', device_id: 'dev_cam', platform: 'reolink', translation_key: 'main', attributes: { friendly_name: 'Garten Kamera Klar' } },
+      {
+        entity_id: 'camera.garten_sub',
+        device_id: 'dev_cam',
+        platform: 'reolink',
+        translation_key: 'sub',
+        attributes: { friendly_name: 'Garten Kamera' },
+      },
+      {
+        entity_id: 'camera.garten_main',
+        device_id: 'dev_cam',
+        platform: 'reolink',
+        translation_key: 'main',
+        attributes: { friendly_name: 'Garten Kamera Klar' },
+      },
       { entity_id: 'lock.haustuer', area_id: 'flur', state: 'locked' },
-      { entity_id: 'binary_sensor.garten_fenster', area_id: 'garten', state: 'off', attributes: { device_class: 'window' } },
+      {
+        entity_id: 'binary_sensor.garten_fenster',
+        area_id: 'garten',
+        state: 'off',
+        attributes: { device_class: 'window' },
+      },
       // No area — must land in the trailing bucket in area mode
       { entity_id: 'binary_sensor.keller_rauch', state: 'off', attributes: { device_class: 'smoke' } },
     ],
@@ -89,20 +113,14 @@ describe('cameras in security view', () => {
 
   it('keeps the category sections intact and renders cameras after them', () => {
     const sections = build(makeHass(securitySpec()), { show_cameras_in_security: true });
-    const lockTiles = allCards(sections).filter(
-      (c) => c.type === 'tile' && c.entity === 'lock.haustuer'
-    );
+    const lockTiles = allCards(sections).filter((c) => c.type === 'tile' && c.entity === 'lock.haustuer');
     expect(lockTiles).toHaveLength(1);
     expect(lockTiles[0].features).toEqual([{ type: 'lock-commands' }]);
 
     // Cameras come last in category mode (Simon's call — HA-like glance
     // stays, but the actionable device categories lead)
-    const cameraSectionIndex = sections.findIndex((s) =>
-      (s.cards || []).some((c) => c.type === 'picture-entity')
-    );
-    const lockSectionIndex = sections.findIndex((s) =>
-      (s.cards || []).some((c) => c.entity === 'lock.haustuer')
-    );
+    const cameraSectionIndex = sections.findIndex((s) => (s.cards || []).some((c) => c.type === 'picture-entity'));
+    const lockSectionIndex = sections.findIndex((s) => (s.cards || []).some((c) => c.entity === 'lock.haustuer'));
     expect(cameraSectionIndex).toBeGreaterThan(lockSectionIndex);
   });
 });
@@ -225,9 +243,7 @@ describe('activity sidebar', () => {
   it('returns undefined when disabled via show_security_activity', () => {
     const spec = securitySpec();
     spec.components = ['logbook'];
-    expect(
-      buildSidebar(spec, { group_security_by_areas: true, show_security_activity: false })
-    ).toBeUndefined();
+    expect(buildSidebar(spec, { group_security_by_areas: true, show_security_activity: false })).toBeUndefined();
   });
 
   it('category mode: leading section by default, end on request, sidebar only when grouped', () => {
@@ -375,7 +391,12 @@ describe('safety status sensors', () => {
     const spec = securitySpec();
     spec.entities?.push(
       // e.g. Versatile Thermostat per-room safety status
-      { entity_id: 'binary_sensor.kinderzimmer_sicherheitsstatus', area_id: 'flur', state: 'off', attributes: { device_class: 'safety' } },
+      {
+        entity_id: 'binary_sensor.kinderzimmer_sicherheitsstatus',
+        area_id: 'flur',
+        state: 'off',
+        attributes: { device_class: 'safety' },
+      },
       { entity_id: 'binary_sensor.keller_co', state: 'off', attributes: { device_class: 'carbon_monoxide' } }
     );
     const sections = build(makeHass(spec), {});
@@ -396,9 +417,19 @@ describe('relay-style opening sensors', () => {
     spec.entities?.push(
       // Shelly/SONOFF relay: the `opening` input mirrors the relay, not a door
       { entity_id: 'switch.flur_relais', device_id: 'dev_relay', state: 'on' },
-      { entity_id: 'binary_sensor.flur_relais_eingang', device_id: 'dev_relay', state: 'off', attributes: { device_class: 'opening' } },
+      {
+        entity_id: 'binary_sensor.flur_relais_eingang',
+        device_id: 'dev_relay',
+        state: 'off',
+        attributes: { device_class: 'opening' },
+      },
       // Generic contact without a switch sibling stays a window contact
-      { entity_id: 'binary_sensor.flur_kontakt', device_id: 'dev_contact', state: 'off', attributes: { device_class: 'opening' } }
+      {
+        entity_id: 'binary_sensor.flur_kontakt',
+        device_id: 'dev_contact',
+        state: 'off',
+        attributes: { device_class: 'opening' },
+      }
     );
     const cards = allCards(build(makeHass(spec), {}));
 
@@ -432,5 +463,118 @@ describe('no_security label', () => {
     expect(allCards(sections).some((c) => c.entity === 'binary_sensor.garten_fenster')).toBe(false);
     expect(headings(sections).some((h) => h.heading === 'Garten')).toBe(false);
     expect(headings(sections).some((h) => h.heading === 'Flur')).toBe(true);
+  });
+});
+
+describe('security_open_first (#427)', () => {
+  // flur: unlocked lock + closed door contact; garten: camera + open window;
+  // no area: smoke detector (off).
+  function openSpec(): HassFixtureSpec {
+    const spec = securitySpec();
+    const lock = spec.entities?.find((e) => e.entity_id === 'lock.haustuer');
+    lock!.state = 'unlocked';
+    const window = spec.entities?.find((e) => e.entity_id === 'binary_sensor.garten_fenster');
+    window!.state = 'on';
+    spec.entities?.push({
+      entity_id: 'binary_sensor.flur_tuer',
+      area_id: 'flur',
+      state: 'off',
+      attributes: { device_class: 'door' },
+    });
+    return spec;
+  }
+
+  function openFirst(extra: Simon42StrategyConfig = {}): Simon42StrategyConfig {
+    return { group_security_by_areas: true, security_open_first: true, ...extra };
+  }
+
+  it('leaves both layouts unchanged when the option is off or the area layout is off', () => {
+    const grouped = build(makeHass(openSpec()), { group_security_by_areas: true, show_cameras_in_security: true });
+    const groupedOff = build(makeHass(openSpec()), {
+      group_security_by_areas: true,
+      show_cameras_in_security: true,
+      security_open_first: false,
+    });
+    expect(JSON.stringify(groupedOff)).toBe(JSON.stringify(grouped));
+
+    // Category layout already splits open/closed — the option has no effect there
+    const category = build(makeHass(openSpec()), {});
+    const categoryOn = build(makeHass(openSpec()), { security_open_first: true });
+    expect(JSON.stringify(categoryOn)).toBe(JSON.stringify(category));
+  });
+
+  it('leads with an "open" section listing open entities per area, reactive via visibility', () => {
+    const sections = build(makeHass(openSpec()), openFirst());
+    const openSection = sections[0];
+    expect(openSection.column_span).toBe(2);
+    const cards = openSection.cards || [];
+    expect(cards[0]).toMatchObject({ type: 'heading', heading_style: 'title', heading: 'Open / active' });
+
+    // Section only shows while anything is open (all security entities, OR)
+    const sectionOr = openSection.visibility?.[0];
+    expect(sectionOr?.condition).toBe('or');
+    expect(sectionOr?.conditions).toContainEqual({ condition: 'state', entity: 'lock.haustuer', state: 'unlocked' });
+    expect(sectionOr?.conditions).toContainEqual({
+      condition: 'state',
+      entity: 'binary_sensor.garten_fenster',
+      state: 'on',
+    });
+    expect(sectionOr?.conditions).toContainEqual({
+      condition: 'state',
+      entity: 'binary_sensor.keller_rauch',
+      state: 'on',
+    });
+
+    // Every tile in the open section carries its "open" condition — the
+    // list follows state changes without regenerating the dashboard
+    const lockTile = cards.find((c) => c.entity === 'lock.haustuer');
+    expect(lockTile?.visibility).toEqual([{ condition: 'state', entity: 'lock.haustuer', state: 'unlocked' }]);
+    expect(lockTile?.features).toEqual([{ type: 'lock-commands' }]);
+    const doorTile = cards.find((c) => c.entity === 'binary_sensor.flur_tuer');
+    expect(doorTile?.visibility).toEqual([{ condition: 'state', entity: 'binary_sensor.flur_tuer', state: 'on' }]);
+
+    // Area headings link to the room and show only when one of their entities is open
+    const flurHeading = cards.find((c) => c.type === 'heading' && c.heading === 'Flur');
+    expect(flurHeading?.tap_action).toEqual({ action: 'navigate', navigation_path: 'flur' });
+    expect(flurHeading?.visibility).toEqual([
+      {
+        condition: 'or',
+        conditions: [
+          { condition: 'state', entity: 'lock.haustuer', state: 'unlocked' },
+          { condition: 'state', entity: 'binary_sensor.flur_tuer', state: 'on' },
+        ],
+      },
+    ]);
+    // Entities without an area get their own heading in the open section
+    expect(cards.some((c) => c.type === 'heading' && c.heading === 'No area')).toBe(true);
+    // Cameras never appear in the open section
+    expect(cards.some((c) => c.type === 'picture-entity')).toBe(false);
+  });
+
+  it('keeps closed entities in the area blocks below and hides open ones there', () => {
+    const sections = build(makeHass(openSpec()), openFirst({ show_cameras_in_security: true }));
+    const areaSection = sections[1];
+    const cards = areaSection.cards || [];
+
+    const lockTile = cards.find((c) => c.entity === 'lock.haustuer');
+    expect(lockTile?.visibility).toEqual([{ condition: 'state', entity: 'lock.haustuer', state_not: 'unlocked' }]);
+
+    // Garten has a camera → heading always visible; Flur only while one entity is closed
+    const gartenHeading = cards.find((c) => c.heading === 'Garten');
+    expect(gartenHeading?.visibility).toBeUndefined();
+    const flurHeading = cards.find((c) => c.heading === 'Flur');
+    expect(flurHeading?.visibility?.[0]?.condition).toBe('or');
+    // Floor section with a camera stays visible
+    expect(areaSection.visibility).toBeUndefined();
+
+    // Camera card unchanged
+    const camera = cards.find((c) => c.type === 'picture-entity');
+    expect(camera?.visibility).toBeUndefined();
+
+    // No-area bucket: hides itself when its only sensor is open
+    const lastSection = sections[sections.length - 1];
+    expect(lastSection.visibility).toEqual([
+      { condition: 'state', entity: 'binary_sensor.keller_rauch', state_not: 'on' },
+    ]);
   });
 });

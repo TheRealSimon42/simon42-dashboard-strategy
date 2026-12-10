@@ -218,6 +218,22 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
         )}
         <div class="description">${localize('editor.group_security_by_areas_desc')}</div>
 
+        ${
+          host._config.group_security_by_areas === true
+            ? html`
+          <div style="margin-left: 26px;">
+            ${host._renderCheckbox(
+              'security-open-first',
+              localize('editor.security_open_first'),
+              host._config.security_open_first === true,
+              (checked) => host._toggleChanged('security_open_first', checked, false)
+            )}
+            <div class="description">${localize('editor.security_open_first_desc')}</div>
+          </div>
+        `
+            : nothing
+        }
+
         ${host._renderCheckbox(
           'hide-hidden-areas-in-security',
           localize('editor.hide_hidden_areas_in_security'),

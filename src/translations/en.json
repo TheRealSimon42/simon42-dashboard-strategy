@@ -115,6 +115,7 @@
     "no_area": "No area",
     "areas": "Areas",
     "other_areas": "Other areas",
+    "open_first": "Open / active",
     "activity": "Activity",
     "devices": "Devices"
   },
@@ -323,6 +324,8 @@
     "security_cameras_visibility_desc": "Unchecked cameras disappear from the security and camera views — room views are unaffected.",
     "group_security_by_areas": "Group security view by areas (recommended)",
     "group_security_by_areas_desc": "Builds the security view like the Home Assistant security panel: all areas stacked (grouped by floors), area headings link to the room views, and the activity log sits as a sidebar on the right.",
+    "security_open_first": "Show open first",
+    "security_open_first_desc": "Adds a section at the top that lists everything currently open, unlocked or triggered, sorted by area. The area blocks below keep the closed ones. Updates live as states change.",
     "hide_hidden_areas_in_security": "Also hide hidden areas from the security view",
     "hide_hidden_areas_in_security_desc": "By default the security view shows all security entities and cameras — including those in areas hidden from the overview. When checked, those areas are filtered here as well (both layouts plus the camera cards of the security and camera views). To leave out single entities (e.g. interior door contacts), give them the label \"no_security\": they disappear from the security view and the security tile but stay visible in the room views.",
     "hide_hidden_areas_in_summaries": "Also hide hidden areas from the lights, covers and climate summaries",

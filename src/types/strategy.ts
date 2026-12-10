@@ -221,6 +221,10 @@ export interface Simon42StrategyConfig {
   // style: one stacked section per floor with per-area subtitle headings
   // (tap → room view) and the activity log pinned as right-hand sidebar.
   // Off = classic category layout with the activity log as a section
+  security_open_first?: boolean; // default: false — only with
+  // group_security_by_areas: a leading "open / active" section lists the
+  // currently open/unlocked/triggered entities per area, the area blocks
+  // below keep the rest. Reactive via HA visibility conditions (#427)
   hide_hidden_areas_in_security?: boolean; // default: false — by default the
   // security view shows ALL security entities and cameras, including those in
   // areas hidden via areas_display.hidden (#410: hiding an area card must not
