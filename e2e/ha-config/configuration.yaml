@@ -1,0 +1,69 @@
+# Test-only Home Assistant configuration for the dashboard strategy E2E test.
+# Mounted read-only into the container by e2e/run.mjs. Never used outside the test.
+default_config:
+
+demo:
+
+# Registers /hacsfiles/simon42-dashboard-strategy (HACS layout), see custom_components/s42_e2e.
+s42_e2e:
+
+light:
+  - platform: group
+    name: E2E Living Room Group
+    unique_id: e2e_living_room_group
+    entities:
+      - light.living_room_rgbww_lights
+      - light.entrance_color_white_lights
+
+template:
+  - lock:
+      - name: E2E Front Door Lock
+        unique_id: e2e_front_door_lock
+        state: "{{ 'locked' }}"
+        lock:
+          - action: logbook.log
+            data: { name: e2e, message: lock }
+        unlock:
+          - action: logbook.log
+            data: { name: e2e, message: unlock }
+      - name: E2E Kitchen Door Lock
+        unique_id: e2e_kitchen_door_lock
+        state: "{{ 'unlocked' }}"
+        lock:
+          - action: logbook.log
+            data: { name: e2e, message: lock }
+        unlock:
+          - action: logbook.log
+            data: { name: e2e, message: unlock }
+  - sensor:
+      - name: E2E Battery Low
+        unique_id: e2e_battery_low
+        device_class: battery
+        state_class: measurement
+        unit_of_measurement: '%'
+        state: '8'
+      - name: E2E Battery Medium
+        unique_id: e2e_battery_medium
+        device_class: battery
+        state_class: measurement
+        unit_of_measurement: '%'
+        state: '45'
+      - name: E2E Battery Full
+        unique_id: e2e_battery_full
+        device_class: battery
+        state_class: measurement
+        unit_of_measurement: '%'
+        state: '96'
+  - binary_sensor:
+      - name: E2E Kitchen Window
+        unique_id: e2e_kitchen_window
+        device_class: window
+        state: '{{ true }}'
+      - name: E2E Bedroom Window
+        unique_id: e2e_bedroom_window
+        device_class: window
+        state: '{{ false }}'
+      - name: E2E Entrance Door
+        unique_id: e2e_entrance_door
+        device_class: door
+        state: '{{ false }}'
