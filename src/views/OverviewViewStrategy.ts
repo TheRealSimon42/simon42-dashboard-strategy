@@ -86,6 +86,21 @@ function renderCustomCards(cards: CustomCard[]): LovelaceCardConfig[] {
   return result;
 }
 
+/** custom_cards entry placed at the start of its built-in section (#514). */
+function isTopCard(card: CustomCard): boolean {
+  return card.position === 'top';
+}
+
+/**
+ * Inserts cards at the start of a section — below its leading heading, if
+ * it has one (#514). Used for position: top on built-in sections.
+ */
+function insertAtSectionTop(section: LovelaceSectionConfig, cards: LovelaceCardConfig[]): void {
+  if (!section.cards || cards.length === 0) return;
+  const index = section.cards.at(0)?.type === 'heading' ? 1 : 0;
+  section.cards.splice(index, 0, ...cards);
+}
+
 /**
  * Precomputed inputs shared by all section builders — assembled once per
  * generate() run, then handed to each SECTION_BUILDERS entry.
@@ -116,8 +131,14 @@ type SectionBuilder = (ctx: SectionBuildContext) => LovelaceSectionConfig | Love
 // unknown key, so a registry entry without a builder (or vice versa)
 // is a compile error, not a silently empty section.
 const SECTION_BUILDER_IMPL: Record<SectionKey, SectionBuilder> = {
-  overview: ({ hass, config, someSensorId }) =>
-    createOverviewSection({ someSensorId, showSearchCard: config.show_search_card === true, config, hass }),
+  overview: ({ hass, config, someSensorId, customCardsBySection }) =>
+    createOverviewSection({
+      someSensorId,
+      showSearchCard: config.show_search_card === true,
+      config,
+      hass,
+      topCards: renderCustomCards((customCardsBySection.get('overview') || []).filter(isTopCard)),
+    }),
   custom_cards: ({ config, customCardsBySection, hiddenHeadings }) =>
     createCustomCardsSection(
       customCardsBySection.get('custom_cards') || [],
@@ -311,17 +332,22 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
       }
       overviewSections.push(...built);
       // Custom sections already include their assigned cards (before any dynamic strategy).
-      // Built-in sections still need their assigned cards appended here.
+      // Built-in sections still need their assigned cards placed here:
+      // position: top at the start of the first block, everything else
+      // appended to the last block (handles array sections like areas).
       if (key !== 'custom_cards' && builder) {
         const assigned = customCardsBySection.get(key);
         if (assigned && assigned.length > 0) {
-          const extraCards = renderCustomCards(assigned);
-          if (extraCards.length > 0) {
-            // Append to the last section added (handles array sections like areas)
-            const lastSection = overviewSections[overviewSections.length - 1];
-            if (lastSection.cards) {
-              lastSection.cards.push(...extraCards);
-            }
+          // The overview builder already placed its top cards before the
+          // summaries — unless it auto-hid and we fell back to the anchor.
+          const topDone = key === 'overview' && !builderEmpty;
+          const topCards = topDone ? [] : renderCustomCards(assigned.filter(isTopCard));
+          const bottomCards = renderCustomCards(assigned.filter((card) => !isTopCard(card)));
+          const firstSection = built.at(0);
+          if (firstSection) insertAtSectionTop(firstSection, topCards);
+          const lastSection = built.at(-1);
+          if (lastSection?.cards && bottomCards.length > 0) {
+            lastSection.cards.push(...bottomCards);
           }
         }
       }
