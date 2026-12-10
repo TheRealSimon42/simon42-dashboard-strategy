@@ -14,6 +14,8 @@ light:
     entities:
       - light.living_room_rgbww_lights
       - light.entrance_color_white_lights
+  # Integration group (members in `group_entities`, no `entity_id` attribute), see custom_components/s42_e2e/light.py.
+  - platform: s42_e2e
 
 template:
   - lock:
@@ -54,6 +56,31 @@ template:
         state_class: measurement
         unit_of_measurement: '%'
         state: '96'
+      - name: E2E Garage Battery
+        unique_id: e2e_garage_battery
+        device_class: battery
+        state_class: measurement
+        unit_of_measurement: '%'
+        state: '35'
+      # Radon as airQ reports it: radon unit, no device_class (#464).
+      - name: E2E Radon airQ
+        unique_id: e2e_radon_airq
+        state_class: measurement
+        unit_of_measurement: 'Bq/m³'
+        state: '505.9'
+      - name: E2E Radon Eye
+        unique_id: e2e_radon_eye
+        device_class: radon
+        state_class: measurement
+        unit_of_measurement: 'pCi/L'
+        state: '2.1'
+      # Gas meter in m³: must never be taken for radon.
+      - name: E2E Gas Meter
+        unique_id: e2e_gas_meter
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: 'm³'
+        state: '1234.5'
   - binary_sensor:
       - name: E2E Kitchen Window
         unique_id: e2e_kitchen_window
@@ -67,3 +94,7 @@ template:
         unique_id: e2e_entrance_door
         device_class: door
         state: '{{ false }}'
+      - name: E2E Garage Door Contact
+        unique_id: e2e_garage_door_contact
+        device_class: garage_door
+        state: '{{ true }}'
