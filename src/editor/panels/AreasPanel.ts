@@ -39,6 +39,7 @@ import { findUpsEntityGroups } from '../../views/RoomViewStrategy';
 import { stateFor } from '../entity-options';
 import type { StrategyEditorHost } from '../editor-host';
 import { setAreaDisplayTypeOverride, setGlobalAreaDisplayType } from '../area-display-options';
+import { moveArea, resolveAreaOrder } from '../area-order';
 import { renderStackOrderPanel } from './StackOrderPanel';
 import { deviceLookupFromRecord, getEffectiveDeviceAreaId } from '../../utils/device-utils';
 
@@ -69,6 +70,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   // Window / opening / door contact badges default to visible — read as opt-out (!== false).
   const showWindowContactsInRooms = host._config.show_window_contacts_in_rooms !== false;
   const showDoorContactsInRooms = host._config.show_door_contacts_in_rooms !== false;
+  const showGarageDoorContactsInRooms = host._config.show_garage_door_contacts_in_rooms === true;
   const showCamerasInRooms = host._config.show_cameras_in_rooms !== false;
   const showCoverControlsInRooms = host._config.show_cover_controls_in_rooms !== false;
   const useDefaultAreaSort = host._config.use_default_area_sort === true;
@@ -206,6 +208,17 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
       <div class="description">${localize('editor.show_door_contacts_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
+        'show-garage-door-contacts-in-rooms',
+        localize('editor.show_garage_door_contacts_in_rooms'),
+        showGarageDoorContactsInRooms,
+        (checked) => {
+          host._toggleChanged('show_garage_door_contacts_in_rooms', checked, false);
+          refreshAllAreaCaches(host);
+        }
+      )}
+      <div class="description">${localize('editor.show_garage_door_contacts_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
         'show-cameras-in-rooms',
         localize('editor.show_cameras_in_rooms'),
         showCamerasInRooms,
@@ -326,14 +339,9 @@ function renderAreaItems(
     return html`<div class="empty-state">${localize('editor.no_areas')}</div>`;
   }
 
-  // Sort areas by configured order
-  const sortedAreas = [...allAreas].sort((a, b) => {
-    const orderA = areaOrder.indexOf(a.area_id);
-    const orderB = areaOrder.indexOf(b.area_id);
-    const effectiveA = orderA !== -1 ? orderA : 9999 + allAreas.indexOf(a);
-    const effectiveB = orderB !== -1 ? orderB : 9999 + allAreas.indexOf(b);
-    return effectiveA - effectiveB;
-  });
+  // Same order the drag & drop handler works on
+  const order = resolveAreaOrder(allAreas, areaOrder);
+  const sortedAreas = [...allAreas].sort((a, b) => order.indexOf(a.area_id) - order.indexOf(b.area_id));
 
   return sortedAreas.map((area) => {
     const isHidden = hiddenAreas.includes(area.area_id);
@@ -1333,23 +1341,13 @@ function handleDrop(host: StrategyEditorHost, ev: DragEvent): void {
   if (!draggedAreaId || !dropAreaId) return;
 
   // Compute new order from current config state (NOT from DOM)
-  const currentOrder = getAreaOrder(host);
-  const draggedIndex = currentOrder.indexOf(draggedAreaId);
-  const dropIndex = currentOrder.indexOf(dropAreaId);
-  if (draggedIndex === -1 || dropIndex === -1) return;
-
-  const newOrder = [...currentOrder];
-  newOrder.splice(draggedIndex, 1);
-  newOrder.splice(dropIndex, 0, draggedAreaId);
-
-  updateAreaOrder(host, newOrder);
+  const newOrder = moveArea(getAreaOrder(host), draggedAreaId, dropAreaId);
+  if (newOrder) updateAreaOrder(host, newOrder);
 }
 
 function getAreaOrder(host: StrategyEditorHost): string[] {
   if (!host._hass) return [];
-  const configOrder = host._config.areas_display?.order;
-  if (configOrder && configOrder.length > 0) return [...configOrder];
-  return Object.keys(host._hass.areas);
+  return resolveAreaOrder(Object.values(host._hass.areas), host._config.areas_display?.order ?? []);
 }
 
 function updateAreaOrder(host: StrategyEditorHost, newOrder: string[]): void {
@@ -1544,6 +1542,8 @@ function getAreaBadgeCandidates(areaId: string, hass: HomeAssistant, config: Sim
     if (domain === 'binary_sensor' && isWindowContactDeviceClass(dc) && config.show_window_contacts_in_rooms === false)
       continue;
     if (domain === 'binary_sensor' && dc === 'door' && config.show_door_contacts_in_rooms === false) continue;
+    if (domain === 'binary_sensor' && dc === 'garage_door' && config.show_garage_door_contacts_in_rooms !== true)
+      continue;
     // Relay inputs (`opening` + switch on the same device) never render as
     // badges at runtime — don't offer them as auto-detected candidates.
     if (domain === 'binary_sensor' && isRelayOpeningSensor(dc, entity.device_id, entityIdsForDevice)) continue;
