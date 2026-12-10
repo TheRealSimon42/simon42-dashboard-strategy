@@ -37,6 +37,8 @@ export interface RefDashboardOption {
   /** Dashboard url_path ('lovelace' sentinel = default dashboard). */
   url_path: string;
   title: string;
+  /** Sidebar icon of the dashboard (not set for the default dashboard). */
+  icon?: string;
   views: Array<{ path?: string; title?: string; icon?: string; index: number }>;
 }
 
