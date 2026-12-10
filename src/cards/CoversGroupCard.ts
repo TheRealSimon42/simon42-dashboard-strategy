@@ -728,14 +728,15 @@ class Simon42CoversGroupCard extends LitElement {
       previousNode = element;
 
       if (childIds.length > 0) {
-        const groupCardSlot = element.querySelector('.group-card-slot') as HTMLElement;
+        const groupCardHostElement = element.querySelector('.group-card-slot') as HTMLElement;
         const groupCard = this._getOrCreateTileCard(entityId);
-        if (groupCard.parentNode !== groupCardSlot) groupCardSlot.replaceChildren(groupCard);
+        if (groupCard.parentNode !== groupCardHostElement) groupCardHostElement.replaceChildren(groupCard);
         const expanded = this._isExpanded(entityId);
-        (element.querySelector('.group-toggle') as HTMLElement).setAttribute('aria-expanded', String(expanded));
-        const childContainer = element.querySelector('.group-children') as HTMLElement;
-        childContainer.hidden = !expanded;
-        this._reconcileHierarchy(childContainer, childIds, hierarchy);
+        const toggleButtonElement = element.querySelector('.group-toggle') as HTMLElement;
+        toggleButtonElement.setAttribute('aria-expanded', String(expanded));
+        const childContainerElement = element.querySelector('.group-children') as HTMLElement;
+        childContainerElement.hidden = !expanded;
+        this._reconcileHierarchy(childContainerElement, childIds, hierarchy);
       }
     }
     while (previousNode && previousNode.nextSibling) {
