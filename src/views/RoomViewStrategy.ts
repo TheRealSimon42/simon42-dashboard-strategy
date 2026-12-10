@@ -10,7 +10,13 @@ import type {
   LovelaceBadgeConfig,
 } from '../types/lovelace';
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
-import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '../types/strategy';
+import type {
+  AreaCustomSection,
+  RoomEntities,
+  SensorEntities,
+  Simon42StrategyConfig,
+  StackKey,
+} from '../types/strategy';
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
@@ -227,6 +233,22 @@ function buildRoomCameraCard(
     show_name: true,
     show_state: false,
   };
+}
+
+/**
+ * Area picture as room view background (#562, opt-in via
+ * area_picture_background_in_rooms). The global design background (#188)
+ * passes on its options (opacity, attachment, size, …), only the image is
+ * the area's own. Areas without a picture get nothing here, so the global
+ * background (stamped later in finalizeViews, own background wins) or HA's
+ * default stays as before.
+ */
+function areaPictureBackground(
+  dashboardConfig: Simon42StrategyConfig,
+  area: AreaRegistryEntry
+): Pick<LovelaceViewConfig, 'background'> {
+  if (dashboardConfig.area_picture_background_in_rooms !== true || !area.picture) return {};
+  return { background: { ...(dashboardConfig.background ?? {}), image: area.picture } };
 }
 
 class Simon42ViewRoomStrategy extends HTMLElement {
@@ -1088,6 +1110,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       type: 'sections',
       ...densePlacement(dashboardConfig),
       header: { badges_position: 'bottom' },
+      ...areaPictureBackground(dashboardConfig, area),
       sections,
       badges,
     };

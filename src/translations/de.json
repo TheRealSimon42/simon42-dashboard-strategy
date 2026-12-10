@@ -565,7 +565,9 @@
     "design_bg_image_label": "Hintergrundbild",
     "design_bg_image_hint": "Bild über den Medien-Dialog wählen oder direkt hochladen. Alternativ per YAML: background.image auch als Pfad/URL (z.B. /local/hintergrund.jpg); Größe/Ausrichtung über weitere background-Schlüssel.",
     "design_bg_opacity_label": "Deckkraft",
-    "design_bg_fixed_label": "Hintergrund beim Scrollen fixieren"
+    "design_bg_fixed_label": "Hintergrund beim Scrollen fixieren",
+    "design_area_picture_bg_label": "Bereichsbild als Hintergrund der Raum-Ansicht",
+    "design_area_picture_bg_desc": "Zeigt in jeder Raum-Ansicht das Bild, das in den Bereichs-Einstellungen von Home Assistant hinterlegt ist, als Hintergrund. Deckkraft und Fixieren von oben gelten mit. Bereiche ohne Bild und alle anderen Ansichten behalten den Hintergrund von oben."
   },
   "custom_views": {
     "ref_error_title": "Referenzierte View konnte nicht geladen werden",
