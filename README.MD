@@ -201,6 +201,8 @@ Die Hauptseite des Dashboards zeigt eine Übersicht mit folgenden Bereichen:
 
 **Uhr & Alarm** — Die Uhr wird standardmäßig angezeigt. Optional kann eine Alarmanlage daneben eingeblendet werden.
 
+**Größe der Uhr** *(ab v1.6.0)* — `clock_size` stellt die Uhr auf `small` (Standard, wie bisher), `medium` oder `large` — die Größen der HA-Uhrzeit-Karte. Einstellbar im Editor unter „Übersicht“, sobald die Uhr eingeschaltet ist.
+
 **Haus-Modus** *(ab v1.4.0)* — Optional erscheint direkt über dem Uhr/Alarm-Block ein Dropdown (Tile-Karte mit nativem `select-options`-Feature), das einen selbst angelegten `input_select`- oder `select`-Helfer anzeigt und schaltet — auch dann, wenn keine Alarmanlage konfiguriert ist. Die Strategy legt den Helfer **nicht** selbst an; du definierst die Modi selbst (Einstellungen → Geräte & Dienste → Helfer → Auswahl). Beispiel-Helfer `input_select.hausmodus` mit den Optionen „Smart Home", „Gast" und „Babysitter":
 
 ```yaml
@@ -521,6 +523,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
 | `show_clock_card` | boolean | `true` | — | Uhr auf der Übersicht |
+| `clock_size` | `small` \| `medium` \| `large` | `small` | v1.6.0 | Größe der Uhr auf der Übersicht (Werte der HA-Uhrzeit-Karte) |
 | `alarm_entity` | string | — | — | Alarm-Panel Entity neben der Uhr |
 | `house_mode_entity` | string | — | v1.4.0 | `input_select`/`select`-Helfer als Dropdown-Tile direkt über dem Uhr/Alarm-Block |
 | `show_search_card` | boolean | `false` | — | Such-Karte auf der Übersicht |
