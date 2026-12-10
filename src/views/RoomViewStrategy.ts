@@ -14,6 +14,8 @@ import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
+// Registers custom:simon42-stacked-section (emitted by buildAreaCustomSections).
+import '../sections/StackedSection';
 import { Registry } from '../Registry';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
 import { localize } from '../utils/localize';
