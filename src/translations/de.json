@@ -308,6 +308,8 @@
     "show_covers_view_desc": "Erzeugt die Rollo-Unterseite (/covers) auch dann, wenn die Rollo-Zusammenfassung ausgeblendet ist — z.B. für Badges oder Links, die direkt auf die Seite zeigen.",
     "show_partially_open_covers": "Teiloffene Rollos separat anzeigen",
     "show_partially_open_covers_desc": "Zeigt teiloffene Rollos (weder ganz offen noch geschlossen) in einer eigenen Gruppe an.",
+    "covers_closed_position": "Geschlossen bis Position",
+    "covers_closed_position_desc": "Rollos bis zu dieser Position zählen in Zusammenfassung und Rollo-Ansicht als geschlossen (0 % = ganz zu, 100 % = ganz offen). Beispiel: 12 → ein Rollo, das zu 88 % heruntergefahren ist, gilt als geschlossen. 0 = nur ganz geschlossene Rollos (Standard). Markisen und Fenster sind ausgenommen.",
     "group_covers_by_floors": "Rollos nach Etagen gruppieren",
     "group_covers_by_floors_desc": "Gruppiert die Rollos in der Rollos-Ansicht nach Etagen. Jede Etage erhält einen eigenen Unterabschnitt mit dem Etagennamen als Überschrift. Betrifft die Hauptgruppe; Markisen und Fenster bleiben ungeteilt.",
     "group_covers_by_areas": "Rollos nach Bereichen gruppieren",

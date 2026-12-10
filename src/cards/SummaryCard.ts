@@ -16,6 +16,7 @@ import {
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { buildMaintenanceScan, countMaintenanceItems, type MaintenanceScan } from '../utils/maintenance-utils';
 import { countActiveClimateEntities } from '../utils/summary-view-utils';
+import { effectiveCoverState } from '../utils/cover-state-utils';
 
 type SummaryType = 'lights' | 'covers' | 'security' | 'batteries' | 'climate' | 'maintenance';
 
@@ -47,6 +48,9 @@ interface SummaryCardConfig {
    *  count follows hide_hidden_areas_in_security instead; batteries and
    *  maintenance never filter by area. */
   hidden_areas?: string[];
+  /** covers type only: covers_closed_position (#549) — open covers at or
+   *  below this position are not counted, like the covers view lists them. */
+  closed_position?: number;
 }
 
 interface DisplayConfig {
@@ -307,7 +311,15 @@ class Simon42SummaryCard extends LitElement {
       case 'covers':
         for (const id of this._relevantEntityIds) {
           if (!isEntityCurrentlyAvailable(hass, id, this._config)) continue;
-          const s = hass.states[id]?.state;
+          const coverState = Reflect.get(hass.states, id) as HassEntity | undefined;
+          const s = coverState
+            ? effectiveCoverState(
+                coverState.state,
+                coverState.attributes.current_position,
+                coverState.attributes.device_class,
+                this._config.closed_position
+              )
+            : undefined;
           // Feedback-less covers (state "unknown", e.g. Somfy io remotes without
           // position sensors) are listed under "open" in the covers view
           // (#439 / #454) — count them the same way so the tile matches the view.

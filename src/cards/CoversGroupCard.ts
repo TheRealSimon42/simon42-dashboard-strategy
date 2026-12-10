@@ -11,7 +11,7 @@ import { localize } from '../utils/localize';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
-import { isCoverRelevantForGroup } from '../utils/cover-state-utils';
+import { effectiveCoverState, isCoverRelevantForGroup } from '../utils/cover-state-utils';
 import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
 
 interface LovelaceCardElement extends HTMLElement {
@@ -40,6 +40,9 @@ interface CoversGroupConfig {
   icon_partial?: string;
   group_by_floors?: boolean;
   group_by_areas?: boolean;
+  /** covers_closed_position (#549): open covers at or below this position
+   *  count as closed. Unset = HA's own state decides. */
+  closed_position?: number;
   /** Areas whose covers this card leaves out entirely (set by the covers view
    *  from areas_display.hidden with hide_hidden_areas_in_summaries, #428).
    *  Unset = every visible cover, whatever its area. */
@@ -198,7 +201,13 @@ class Simon42CoversGroupCard extends LitElement {
       if (!state) continue;
 
       const position = (state.attributes as any)?.current_position;
-      if (isCoverRelevantForGroup(state.state, position, groupType, showPartiallyOpen)) relevant.push(id);
+      const bucketState = effectiveCoverState(
+        state.state,
+        position,
+        state.attributes.device_class,
+        this._config.closed_position
+      );
+      if (isCoverRelevantForGroup(bucketState, position, groupType, showPartiallyOpen)) relevant.push(id);
     }
 
     relevant.sort((a, b) => {

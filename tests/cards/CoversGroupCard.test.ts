@@ -87,6 +87,57 @@ describe('filtered cover list', () => {
   });
 });
 
+describe('covers_closed_position (#549)', () => {
+  type GroupCard = CoversCardInternals & {
+    willUpdate(changed: Map<string, unknown>): void;
+    _getRelevantCovers(): string[];
+  };
+
+  function relevant(cardConfig: Record<string, unknown>): string[] {
+    Registry.resetForTesting();
+    const positioned = makeHass({
+      areas: [{ area_id: 'wohnzimmer', name: 'Wohnzimmer' }],
+      entities: [
+        {
+          entity_id: 'cover.zu88',
+          area_id: 'wohnzimmer',
+          state: 'open',
+          attributes: { device_class: 'shutter', current_position: 12 },
+        },
+        {
+          entity_id: 'cover.halb',
+          area_id: 'wohnzimmer',
+          state: 'open',
+          attributes: { device_class: 'shutter', current_position: 50 },
+        },
+        {
+          entity_id: 'cover.zu',
+          area_id: 'wohnzimmer',
+          state: 'closed',
+          attributes: { device_class: 'shutter', current_position: 0 },
+        },
+      ],
+    });
+    Registry.initialize(positioned, {});
+    const card = makeCard(positioned, { group_by_areas: false, config: {}, ...cardConfig }) as GroupCard;
+    card.willUpdate(new Map([['hass', undefined]]));
+    return card._getRelevantCovers().sort();
+  }
+
+  it('groups by the HA state without the option', () => {
+    expect(relevant({ group_type: 'open' })).toEqual(['cover.halb', 'cover.zu88']);
+    expect(relevant({ group_type: 'closed' })).toEqual(['cover.zu']);
+  });
+
+  it('lists a cover at or below the position under closed', () => {
+    expect(relevant({ group_type: 'open', closed_position: 12 })).toEqual(['cover.halb']);
+    expect(relevant({ group_type: 'closed', closed_position: 12 })).toEqual(['cover.zu', 'cover.zu88']);
+    expect(relevant({ group_type: 'partially_open', show_partially_open: true, closed_position: 12 })).toEqual([
+      'cover.halb',
+    ]);
+  });
+});
+
 describe('area-grouped layout', () => {
   it('buckets hidden-area covers under their own heading in user order, without a room link', () => {
     const card = makeCard(hass);
