@@ -508,6 +508,11 @@ export interface CustomCard {
   /** Target section where this card appears (default: 'custom_cards').
    *  Accepts built-in SectionKeys AND user-defined custom_sections[].key. */
   target_section?: SectionOrderKey;
+  /** Placement inside a built-in target section (#514): 'top' puts the card
+   *  at the start of the section (overview: directly before the summaries),
+   *  'bottom' (default) appends it. Ignored for the custom_cards section and
+   *  for custom_sections. */
+  position?: 'top' | 'bottom';
   /** Raw YAML string entered by the user in the editor */
   yaml?: string;
   /** Parsed Lovelace card config (generated from yaml) */

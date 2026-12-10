@@ -376,6 +376,19 @@ content: "Willkommen zuhause!"
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Eigene-Karten-hinzufugen.gif" alt="Eigene Karten hinzufügen" width="800" />
 </p>
 
+**Position in der Ziel-Section** *(ab v1.6.0)* — Karten, die per `target_section` in einer eingebauten Section landen, stehen standardmäßig unter deren Inhalt. Mit `position: top` stehen sie stattdessen am Anfang der Section direkt unter der Überschrift; in der Übersichts-Section nach Uhr, Haus-Modus und Suche, **vor** den Zusammenfassungen. Im Editor als Auswahl „Position“ unter „Zeige in“. Ohne `position` (oder mit `bottom`) bleibt alles wie bisher. Für die Section „Eigene Karten“ und eigene Sections gilt die Reihenfolge der Einträge.
+
+```yaml
+strategy:
+  type: custom:simon42-dashboard
+  custom_cards:
+    - target_section: overview
+      position: top        # vor den Zusammenfassungen statt darunter
+      parsed_config:
+        type: markdown
+        content: "Status-Überblick"
+```
+
 #### Eigene Sections *(ab v1.4.0)*
 
 Komplette eigene Section-Blöcke auf der Übersicht — die Lücke zwischen „Karte in bestehende Section einfügen" (Eigene Karten) und „ganze View anlegen" (Custom Views). Jede eigene Section hat einen Key und den **kompletten Section-Code als YAML** — exakt das, was der Raw-Editor eines beliebigen Dashboards für eine Section anzeigt. Einfach kopieren und einfügen:
@@ -679,7 +692,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 
 | Option | Typ | Standard | Seit | Beschreibung |
 |--------|-----|----------|------|-------------|
-| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet |
+| `custom_cards` | object[] | `[]` | — | Eigene Karten via YAML; `target_section` wählt die Ziel-Section (Dropdown im Editor ab v1.4.0). Ist die Ziel-Section leer (z.B. keine sichtbaren To-do-Listen), bleibt sie ab v1.4.1 als Anker mit Überschrift stehen, damit die zugewiesenen Karten nicht verschwinden; per Schalter deaktivierte Sections bleiben samt Karten ausgeblendet. Ab v1.6.0 setzt `position: top` die Karte an den Anfang einer eingebauten Section (Übersicht: vor die Zusammenfassungen); Standard `bottom` wie bisher |
 | `custom_cards_heading` | string | `"Eigene Karten"` | — | Überschrift der Custom Cards Section |
 | `custom_cards_icon` | string | `"mdi:cards"` | — | Icon der Custom Cards Section |
 | `custom_sections` | object[] | `[]` | v1.4.0 | Eigene Section-Blöcke auf der Übersicht (Key + kompletter Section-Code als YAML — siehe oben) |
