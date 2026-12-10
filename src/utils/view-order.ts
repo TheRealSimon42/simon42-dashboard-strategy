@@ -19,6 +19,11 @@
 // the editor always mirrors the emitted tab order.
 // ====================================================================
 
+import { applyDesign } from './design';
+import { applyViewVisibility } from './view-visibility';
+import type { LovelaceViewConfig } from '../types/lovelace';
+import type { Simon42StrategyConfig } from '../types/strategy';
+
 /** Path of the overview view — pinned as the first tab (start page). */
 export const OVERVIEW_VIEW_PATH = 'home';
 
@@ -62,6 +67,19 @@ export function applyViewsOrder<T>(
     return !listed.has(view);
   });
   return [...pinned, ...ordered, ...unlisted];
+}
+
+/**
+ * Last step of the dashboard generate(): put the views into the configured
+ * tab order, then stamp design and per-view visibility. Lives here instead
+ * of in the entry point so the tiny entry chunk does not grow.
+ */
+export function finalizeViews(views: LovelaceViewConfig[], config: Simon42StrategyConfig): LovelaceViewConfig[] {
+  return applyViewsOrder(views, config.views_order, function pathOf(view) {
+    return view.path;
+  }).map(function finalize(view) {
+    return applyViewVisibility(applyDesign(view, config), config);
+  });
 }
 
 /**
