@@ -102,6 +102,14 @@ export function renderDesignSection(host: StrategyEditorHost): TemplateResult {
         `
           : nothing
       }
+
+      ${host._renderCheckbox(
+        'design-area-picture-bg',
+        localize('editor.design_area_picture_bg_label'),
+        host._config.area_picture_background_in_rooms === true,
+        (checked) => host._toggleChanged('area_picture_background_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.design_area_picture_bg_desc')}</div>
   `;
 }
 

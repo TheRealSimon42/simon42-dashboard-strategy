@@ -10,7 +10,13 @@ import type {
   LovelaceBadgeConfig,
 } from '../types/lovelace';
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
-import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '../types/strategy';
+import type {
+  AreaCustomSection,
+  RoomEntities,
+  SensorEntities,
+  Simon42StrategyConfig,
+  StackKey,
+} from '../types/strategy';
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
 import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
@@ -229,6 +235,22 @@ function buildRoomCameraCard(
   };
 }
 
+/**
+ * Area picture as room view background (#562, opt-in via
+ * area_picture_background_in_rooms). The global design background (#188)
+ * passes on its options (opacity, attachment, size, …), only the image is
+ * the area's own. Areas without a picture get nothing here, so the global
+ * background (stamped later in finalizeViews, own background wins) or HA's
+ * default stays as before.
+ */
+function areaPictureBackground(
+  dashboardConfig: Simon42StrategyConfig,
+  area: AreaRegistryEntry
+): Pick<LovelaceViewConfig, 'background'> {
+  if (dashboardConfig.area_picture_background_in_rooms !== true || !area.picture) return {};
+  return { background: { ...(dashboardConfig.background ?? {}), image: area.picture } };
+}
+
 class Simon42ViewRoomStrategy extends HTMLElement {
   static async generate(config: any, hass: HomeAssistant): Promise<LovelaceViewConfig> {
     const area: AreaRegistryEntry = config.area;
@@ -255,6 +277,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       valve: [],
       water_heater: [],
       switches: [],
+      buttons: [],
       locks: [],
       automations: [],
       scripts: [],
@@ -372,6 +395,13 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       }
       if (domain === 'switch') {
         roomEntities.switches.push(entityId);
+        continue;
+      }
+      // Buttons (opt-in, #535): e.g. the keys of an IR remote. Config and
+      // diagnostic buttons (restart, identify, …) never get here — the
+      // Registry pre-filter drops them via entity_category.
+      if ((domain === 'button' || domain === 'input_button') && dashboardConfig.show_buttons_in_rooms === true) {
+        roomEntities.buttons.push(entityId);
         continue;
       }
       if (domain === 'lock' && dashboardConfig.show_locks_in_rooms) {
@@ -1004,6 +1034,24 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       });
     }
 
+    // Buttons (opt-in, #535): own block, a tap on the tile presses the
+    // button. HA's tile default would open the more-info dialog on tap and
+    // press only via the icon — for a remote, the whole tile is the key.
+    // Hold still opens the more-info dialog.
+    domainSection('buttons', roomEntities.buttons, localize('room.buttons'), 'mdi:gesture-tap-button', (e) => ({
+      type: 'tile',
+      entity: e,
+      name: stripAreaName(e, area, hass),
+      vertical: false,
+      state_content: 'last_changed',
+      tap_action: {
+        action: 'perform-action',
+        perform_action: e.startsWith('input_button.') ? 'input_button.press' : 'button.press',
+        target: { entity_id: e },
+      },
+      hold_action: { action: 'more-info' },
+    }));
+
     // Misc (vacuum/mower and switches unless in own sections, …)
     const miscCards: LovelaceCardConfig[] = [];
     if (!ownVacuumSection) miscCards.push(...vacuumCards);
@@ -1097,6 +1145,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       type: 'sections',
       ...densePlacement(dashboardConfig),
       header: { badges_position: 'bottom' },
+      ...areaPictureBackground(dashboardConfig, area),
       sections,
       badges,
     };

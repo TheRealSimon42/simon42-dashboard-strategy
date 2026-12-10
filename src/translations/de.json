@@ -43,6 +43,7 @@
     "scenes": "Szenen",
     "vacuums": "Saug- & Mähroboter",
     "switches": "Schalter & Steckdosen",
+    "buttons": "Tasten",
     "misc": "Sonstiges",
     "automations": "Automationen",
     "scripts": "Skripte",
@@ -190,6 +191,7 @@
     "scenes": "Szenen",
     "vacuums": "Saug- & Mähroboter",
     "switches": "Schalter & Steckdosen",
+    "buttons": "Tasten",
     "misc": "Sonstiges",
     "automations": "Automationen",
     "scripts": "Skripte",
@@ -420,6 +422,8 @@
     "show_switches_section_in_rooms_desc": "Zeigt Schalter und smarte Steckdosen in den Raum-Ansichten unter einer eigenen Überschrift statt unter „Sonstiges“.",
     "switches_read_only_in_rooms": "Schalter & Steckdosen in Raum-Ansichten nicht schaltbar",
     "switches_read_only_in_rooms_desc": "Nur in den Raum-Ansichten: Der Status (An/Aus) bleibt sichtbar, aber Tippen – auch aufs Icon – und Halten schalten nichts mehr und öffnen auch keinen Detail-Dialog. Schützt vor versehentlichem Ausschalten am Wandtablet. Reine Anzeige, kein Zugriffsschutz: Über die Suche, andere Ansichten oder die Einstellungen lässt sich das Gerät weiter schalten.",
+    "show_buttons_in_rooms": "Tasten in Raum-Ansichten anzeigen",
+    "show_buttons_in_rooms_desc": "Zeigt Tasten-Entitäten eines Bereichs (z. B. die Tasten einer Infrarot-Fernbedienung oder Eingabe-Tasten-Helfer) als eigenen Block in der Raum-Ansicht. Tippen auf die Kachel drückt die Taste, Halten öffnet den Detail-Dialog. Konfigurations- und Diagnose-Tasten wie „Neustart“ bleiben ausgeblendet.",
     "show_automations_in_rooms": "Automationen in Raum-Ansichten anzeigen",
     "show_automations_in_rooms_desc": "Zeigt dem Bereich zugeordnete Automationen in den jeweiligen Raum-Ansichten an.",
     "show_scripts_in_rooms": "Skripte in Raum-Ansichten anzeigen",
@@ -523,6 +527,7 @@
     "domain_vacuum": "Saug- & Mähroboter",
     "domain_fan": "Ventilatoren",
     "domain_switches": "Schalter",
+    "domain_buttons": "Tasten",
     "domain_locks": "Schlösser",
     "domain_cameras": "Kameras",
     "domain_cameras_disabled_hint": "Global deaktiviert — aktiviere zuerst „Kameras in Raum-Ansichten anzeigen“.",
@@ -579,7 +584,9 @@
     "design_bg_image_label": "Hintergrundbild",
     "design_bg_image_hint": "Bild über den Medien-Dialog wählen oder direkt hochladen. Alternativ per YAML: background.image auch als Pfad/URL (z.B. /local/hintergrund.jpg); Größe/Ausrichtung über weitere background-Schlüssel.",
     "design_bg_opacity_label": "Deckkraft",
-    "design_bg_fixed_label": "Hintergrund beim Scrollen fixieren"
+    "design_bg_fixed_label": "Hintergrund beim Scrollen fixieren",
+    "design_area_picture_bg_label": "Bereichsbild als Hintergrund der Raum-Ansicht",
+    "design_area_picture_bg_desc": "Zeigt in jeder Raum-Ansicht das Bild, das in den Bereichs-Einstellungen von Home Assistant hinterlegt ist, als Hintergrund. Deckkraft und Fixieren von oben gelten mit. Bereiche ohne Bild und alle anderen Ansichten behalten den Hintergrund von oben."
   },
   "custom_views": {
     "ref_error_title": "Referenzierte View konnte nicht geladen werden",
