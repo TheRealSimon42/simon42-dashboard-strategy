@@ -33,14 +33,15 @@ src/
 ├── cards/                           # LitElement custom cards (reactive, tile card pooling)
 │   ├── SummaryCard.ts               #   Reactive summary tiles (lights, covers, security, batteries, climate)
 │   ├── LightsGroupCard.ts           #   On/off light grouping (heading badges + tile card pool + floor grouping)
-│   └── CoversGroupCard.ts           #   Open/closed cover grouping (heading badges + tile card pool)
+│   ├── CoversGroupCard.ts           #   Open/closed cover grouping (heading badges + tile card pool)
+│   └── ClimateGroupCard.ts          #   One thermostat status group (heating/cooling/idle/off), live regrouping + card pool
 ├── views/                           # Specialized view strategies
 │   ├── RoomViewStrategy.ts          #   Room detail view (15+ device classes, Reolink + Aqara cameras)
 │   ├── LightsViewStrategy.ts        #   Light aggregation (optional floor grouping)
 │   ├── CoversViewStrategy.ts        #   Cover/blind aggregation
 │   ├── SecurityViewStrategy.ts      #   Security overview (locks, doors, windows, garages, smoke/gas detectors)
 │   ├── BatteriesViewStrategy.ts     #   Battery status (critical/low/ok)
-│   └── ClimateViewStrategy.ts       #   Climate/thermostat overview (heating/cooling/idle/off)
+│   └── ClimateViewStrategy.ts       #   Climate/thermostat overview: one ClimateGroupCard section per status
 └── editor/                          # Configuration UI (module split, #355)
     ├── StrategyEditor.ts            #   Host element: state, config plumbing, render() skeleton
     ├── editor-host.ts               #   StrategyEditorHost interface — the contract panels program against
@@ -286,12 +287,13 @@ Area cards only receive `controls` that actually exist in the area (e.g. `['ligh
 **Why:** Without pre-filtering, each card must scan all entities itself — with many areas and entities, this causes massive load times on weak devices (tablets, wall panels). Check here first when investigating performance issues!
 
 ### Custom Cards: LitElement with Reactive willUpdate() (PERFORMANCE-CRITICAL)
-All custom cards (SummaryCard, LightsGroupCard, CoversGroupCard) use LitElement with `willUpdate(changedProps)` instead of the previous innerHTML rebuild pattern. This means:
+All custom cards (SummaryCard, LightsGroupCard, CoversGroupCard, ClimateGroupCard) use LitElement with `willUpdate(changedProps)` instead of the previous innerHTML rebuild pattern. This means:
 - HA calls `card.hass = ...` on **every** state change (any entity in the entire system) — this happens hundreds of times per minute
 - Without the reactive pattern, each card would rebuild its entire DOM on every `set hass()` call → massive performance problems
 - With `willUpdate()`, cards check whether relevant states actually changed and only re-render when needed
 - SummaryCard additionally caches relevant entity IDs (`_relevantEntityIds`) and only invalidates the cache on registry changes (`oldHass.entities !== this.hass.entities`)
-- LightsGroupCard and CoversGroupCard use tile card pooling (DOM elements are reused instead of recreated)
+- LightsGroupCard, CoversGroupCard and ClimateGroupCard use tile card pooling (DOM elements are reused instead of recreated)
+- ClimateGroupCard and the climate SummaryCard classify thermostats through the same module (`utils/climate-state-utils.ts`)
 
 **Why:** The migration from innerHTML to LitElement + willUpdate was extensive, but without this pattern the dashboard is unusable on weak devices (tablets, wall panels). Do not revert!
 
