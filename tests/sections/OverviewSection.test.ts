@@ -498,3 +498,142 @@ describe('createOverviewSection clock_size (#520)', () => {
     expect(clockCard({ clock_size: 'huge' })).toMatchObject({ clock_size: 'small' });
   });
 });
+
+// ----------------------------------------------------------------------------
+// Control tiles (#441, generalized from community PR #442): opt-in tiles for
+// switch/input_boolean entities in the clock/alarm row. Tap toggles.
+// ----------------------------------------------------------------------------
+describe('createOverviewSection control_entities (#441)', () => {
+  const CONTROL_HASS_ENTITIES = [
+    { entity_id: 'alarm_control_panel.home', state: 'disarmed' },
+    { entity_id: 'switch.presence_simulation', state: 'off' },
+    { entity_id: 'input_boolean.guest_mode', state: 'on' },
+    { entity_id: 'lock.front_door', state: 'locked' },
+    { entity_id: 'input_select.hausmodus', state: 'Home' },
+  ];
+
+  function overviewCards(config: Record<string, unknown>) {
+    const hass = makeHass({ entities: CONTROL_HASS_ENTITIES });
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    return section?.cards ?? [];
+  }
+
+  function rowOf(cards: ReturnType<typeof overviewCards>) {
+    return cards.filter((card) => card.type === 'clock' || (card.type === 'tile' && !card.features));
+  }
+
+  it('puts clock, alarm and one control in one row of three', () => {
+    const row = rowOf(
+      overviewCards({
+        alarm_entity: 'alarm_control_panel.home',
+        control_entities: ['switch.presence_simulation'],
+      })
+    );
+    expect(row.map((card) => card.entity ?? card.type)).toEqual([
+      'clock',
+      'alarm_control_panel.home',
+      'switch.presence_simulation',
+    ]);
+    expect(row.every((card) => card.grid_options?.columns === 4 && card.grid_options.rows === 2)).toBe(true);
+    expect(row.filter((card) => card.type === 'tile').every((card) => card.vertical === true)).toBe(true);
+    expect(row.at(0)).toMatchObject({ type: 'clock', clock_size: 'small', show_seconds: false });
+  });
+
+  it('keeps a medium or large clock and falls back to half width (a third would overflow)', () => {
+    for (const size of ['medium', 'large']) {
+      const row = rowOf(
+        overviewCards({
+          clock_size: size,
+          alarm_entity: 'alarm_control_panel.home',
+          control_entities: ['switch.presence_simulation'],
+        })
+      );
+      expect(row.at(0)).toMatchObject({ type: 'clock', clock_size: size });
+      expect(row.every((card) => card.grid_options?.columns === 6 && card.vertical !== true)).toBe(true);
+    }
+  });
+
+  it.each([
+    { label: 'beside the clock', config: {}, order: ['clock', 'switch.presence_simulation'], columns: 6 },
+    {
+      label: 'beside the alarm without clock',
+      config: { show_clock_card: false, alarm_entity: 'alarm_control_panel.home' },
+      order: ['alarm_control_panel.home', 'switch.presence_simulation'],
+      columns: 6,
+    },
+    {
+      label: 'full width on its own',
+      config: { show_clock_card: false },
+      order: ['switch.presence_simulation'],
+      columns: 'full',
+    },
+  ])('renders one control $label', ({ config, order, columns }) => {
+    const cards = overviewCards({ ...config, control_entities: ['switch.presence_simulation'] });
+    // The overview heading appears even when only the control is shown
+    expect(cards.at(0)).toMatchObject({ type: 'heading', icon: 'mdi:overscan' });
+    const row = rowOf(cards);
+    expect(row.map((card) => card.entity ?? card.type)).toEqual(order);
+    expect(row.every((card) => card.grid_options?.columns === columns)).toBe(true);
+    expect(row.every((card) => card.vertical !== true)).toBe(true);
+  });
+
+  it('renders several controls as half-width tiles in the configured order', () => {
+    const row = rowOf(
+      overviewCards({
+        alarm_entity: 'alarm_control_panel.home',
+        control_entities: ['input_boolean.guest_mode', 'switch.presence_simulation'],
+      })
+    );
+    expect(row.map((card) => card.entity ?? card.type)).toEqual([
+      'clock',
+      'alarm_control_panel.home',
+      'input_boolean.guest_mode',
+      'switch.presence_simulation',
+    ]);
+    expect(row.every((card) => card.grid_options?.columns === 6 && card.grid_options.rows === undefined)).toBe(true);
+  });
+
+  it('toggles on tap and opens the details on hold', () => {
+    const control = overviewCards({ control_entities: ['input_boolean.guest_mode'] }).find(
+      (card) => card.entity === 'input_boolean.guest_mode'
+    );
+    expect(control).toMatchObject({
+      type: 'tile',
+      vertical: false,
+      tap_action: { action: 'toggle' },
+      hold_action: { action: 'more-info' },
+    });
+  });
+
+  it('places the controls before the house-mode dropdown', () => {
+    const cards = overviewCards({
+      house_mode_entity: 'input_select.hausmodus',
+      control_entities: ['switch.presence_simulation'],
+    });
+    const controlIndex = cards.findIndex((card) => card.entity === 'switch.presence_simulation');
+    const houseModeIndex = cards.findIndex((card) => card.entity === 'input_select.hausmodus');
+    expect(controlIndex).toBeGreaterThan(0);
+    expect(houseModeIndex).toBe(controlIndex + 1);
+  });
+
+  it('skips other domains and unknown entities (a tap must never toggle a lock)', () => {
+    const cards = overviewCards({
+      control_entities: [
+        'lock.front_door',
+        'switch.does_not_exist',
+        'switch.presence_simulation',
+        'switch.presence_simulation',
+      ],
+    });
+    const entities = cards.filter((card) => card.type === 'tile').map((card) => card.entity);
+    expect(entities).toEqual(['switch.presence_simulation']);
+  });
+
+  it('leaves the overview unchanged when no usable control remains', () => {
+    for (const base of [{}, { alarm_entity: 'alarm_control_panel.home' }, { show_clock_card: false }]) {
+      expect(overviewCards({ ...base, control_entities: [] })).toEqual(overviewCards(base));
+      expect(overviewCards({ ...base, control_entities: ['lock.front_door'] })).toEqual(overviewCards(base));
+    }
+  });
+});

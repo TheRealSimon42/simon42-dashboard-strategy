@@ -203,6 +203,16 @@ Die Hauptseite des Dashboards zeigt eine Übersicht mit folgenden Bereichen:
 
 **Größe der Uhr** *(ab v1.6.0)* — `clock_size` stellt die Uhr auf `small` (Standard, wie bisher), `medium` oder `large` — die Größen der HA-Uhrzeit-Karte. Einstellbar im Editor unter „Übersicht“, sobald die Uhr eingeschaltet ist.
 
+**Steuer-Kacheln** *(ab v1.6.0)* — Optional erscheinen Schalter (`switch`) oder Helfer (`input_boolean`) als Kacheln in der Reihe von Uhr und Alarm, z.B. der Schalter der HACS-Integration [Presence Simulation](https://github.com/slashback100/presence_simulation) oder ein Gäste-Modus. Tippen schaltet um, langes Drücken öffnet die Details. Sind es zusammen mit Uhr und Alarm genau drei Kacheln, teilen sie sich eine Reihe (nur mit kleiner Uhr, eine mittlere oder große Uhr passt nicht in ein Drittel); sonst sind alle halb breit, eine einzelne Kachel volle Breite. Im Editor unter „Übersicht → Steuer-Kacheln“; ohne Auswahl bleibt die Übersicht wie bisher. Andere Bereiche (z.B. Schlösser) werden bewusst nicht angezeigt, damit ein Tippen nichts Sicherheitsrelevantes schaltet.
+
+```yaml
+strategy:
+  type: custom:simon42-dashboard
+  control_entities:
+    - switch.presence_simulation
+    - input_boolean.gaeste_modus
+```
+
 **Haus-Modus** *(ab v1.4.0)* — Optional erscheint direkt über dem Uhr/Alarm-Block ein Dropdown (Tile-Karte mit nativem `select-options`-Feature), das einen selbst angelegten `input_select`- oder `select`-Helfer anzeigt und schaltet — auch dann, wenn keine Alarmanlage konfiguriert ist. Die Strategy legt den Helfer **nicht** selbst an; du definierst die Modi selbst (Einstellungen → Geräte & Dienste → Helfer → Auswahl). Beispiel-Helfer `input_select.hausmodus` mit den Optionen „Smart Home", „Gast" und „Babysitter":
 
 ```yaml
@@ -553,6 +563,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_clock_card` | boolean | `true` | — | Uhr auf der Übersicht |
 | `clock_size` | `small` \| `medium` \| `large` | `small` | v1.6.0 | Größe der Uhr auf der Übersicht (Werte der HA-Uhrzeit-Karte) |
 | `alarm_entity` | string | — | — | Alarm-Panel Entity neben der Uhr |
+| `control_entities` | list | — | v1.6.0 | `switch`-/`input_boolean`-Entitäten als Kacheln in der Reihe von Uhr und Alarm; Tippen schaltet um |
 | `house_mode_entity` | string | — | v1.4.0 | `input_select`/`select`-Helfer als Dropdown-Tile direkt über dem Uhr/Alarm-Block |
 | `show_search_card` | boolean | `false` | — | Such-Karte auf der Übersicht |
 | `search_card_variant` | `custom` \| `tip` | `custom` | v1.4.0 | `custom` benötigt custom:search-card aus HACS; `tip` ist ein HA-nativer Hinweis auf die globale Suche |

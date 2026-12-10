@@ -8,7 +8,7 @@
 
 import { beforeEach, describe, it, expect } from 'vitest';
 
-import { getAllEntitiesForSelect, getCalendarEntities } from '../../src/editor/entity-options';
+import { getAllEntitiesForSelect, getCalendarEntities, getControlEntities } from '../../src/editor/entity-options';
 import { Registry } from '../../src/Registry';
 import { makeHass } from '../fixtures/hass';
 
@@ -71,5 +71,27 @@ describe('getCalendarEntities', () => {
     const config = { areas_options: { office: { groups_options: { calendar: { hidden: ['calendar.office'] } } } } };
 
     expect(getCalendarEntities(hass, config).map((o) => o.entity_id)).toEqual(['calendar.family']);
+  });
+});
+
+describe('getControlEntities (#441)', () => {
+  it('offers only switch and input_boolean entities, without config/diagnostic ones, sorted by name', () => {
+    const hass = makeHass({
+      entities: [
+        { entity_id: 'switch.presence_simulation', attributes: { friendly_name: 'Presence Simulation' } },
+        { entity_id: 'input_boolean.guest_mode', attributes: { friendly_name: 'Guest mode' } },
+        { entity_id: 'switch.camera_ir', entity_category: 'config', attributes: { friendly_name: 'Camera IR' } },
+        { entity_id: 'light.kitchen', attributes: { friendly_name: 'Kitchen' } },
+        { entity_id: 'lock.front_door', attributes: { friendly_name: 'Front door' } },
+      ],
+    });
+    expect(getControlEntities(hass)).toEqual([
+      { entity_id: 'input_boolean.guest_mode', name: 'Guest mode' },
+      { entity_id: 'switch.presence_simulation', name: 'Presence Simulation' },
+    ]);
+  });
+
+  it('returns no options without Home Assistant data', () => {
+    expect(getControlEntities(null)).toEqual([]);
   });
 });

@@ -79,6 +79,29 @@ export function getAlarmEntities(hass: HomeAssistant | null): AlarmEntityOption[
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * switch/input_boolean entities for the control-tile picker (#441). Like the
+ * house-mode picker, config/diagnostic entities (device settings such as a
+ * camera's IR switch) are left out — a control tile is a user-facing switch.
+ */
+export function getControlEntities(hass: HomeAssistant | null): AlarmEntityOption[] {
+  if (!hass) return [];
+  return Object.keys(hass.states)
+    .filter((entityId) => entityId.startsWith('switch.') || entityId.startsWith('input_boolean.'))
+    .filter((entityId) => {
+      const registryEntry = Reflect.get(hass.entities, entityId) as { entity_category?: string | null } | undefined;
+      return registryEntry?.entity_category !== 'config' && registryEntry?.entity_category !== 'diagnostic';
+    })
+    .map((entityId) => {
+      const stateObj = stateFor(hass, entityId);
+      return {
+        entity_id: entityId,
+        name: stateObj?.attributes.friendly_name || entityId.split('.')[1].replace(/_/g, ' '),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** input_select/select helpers for the house-mode picker (#414). */
 export function getSelectEntities(hass: HomeAssistant | null): AlarmEntityOption[] {
   if (!hass) return [];
