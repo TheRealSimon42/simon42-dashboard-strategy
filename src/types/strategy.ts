@@ -74,6 +74,7 @@ export type StackKey =
   | 'scenes'
   | 'vacuums'
   | 'switches'
+  | 'buttons'
   | 'misc'
   | 'automations'
   | 'scripts'
@@ -93,6 +94,7 @@ export const DEFAULT_STACKS_ORDER: StackKey[] = [
   'scenes',
   'vacuums',
   'switches',
+  'buttons',
   'misc',
   'automations',
   'scripts',
@@ -230,6 +232,10 @@ export interface Simon42StrategyConfig {
   // style: one stacked section per floor with per-area subtitle headings
   // (tap → room view) and the activity log pinned as right-hand sidebar.
   // Off = classic category layout with the activity log as a section
+  security_open_first?: boolean; // default: false — only with
+  // group_security_by_areas: a leading "open / active" section lists the
+  // currently open/unlocked/triggered entities per area, the area blocks
+  // below keep the rest. Reactive via HA visibility conditions (#427)
   hide_hidden_areas_in_security?: boolean; // default: false — by default the
   // security view shows ALL security entities and cameras, including those in
   // areas hidden via areas_display.hidden (#410: hiding an area card must not
@@ -277,6 +283,7 @@ export interface Simon42StrategyConfig {
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
   switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
+  show_buttons_in_rooms?: boolean; // default: false (button/input_button entities as own "Buttons" block in room views, tap presses, #535)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
@@ -305,6 +312,12 @@ export interface Simon42StrategyConfig {
    * views with their own background (custom view YAML) win.
    */
   background?: LovelaceViewBackgroundConfig;
+  /**
+   * #562: the area picture (HA area settings) as background of its room
+   * view, with the options of `background` above. Default false. Areas
+   * without a picture keep the global background.
+   */
+  area_picture_background_in_rooms?: boolean;
   /**
    * Per-section conditional visibility. Keyed by SectionKey. When set, the
    * section is only rendered when hass.states[entity].state === state.
@@ -606,6 +619,8 @@ export interface RoomEntities {
   /** water_heater domain — boilers, heat pumps */
   water_heater: string[];
   switches: string[];
+  /** button + input_button domains — only filled with show_buttons_in_rooms (#535) */
+  buttons: string[];
   locks: string[];
   automations: string[];
   scripts: string[];
