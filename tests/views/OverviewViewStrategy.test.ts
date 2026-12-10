@@ -85,7 +85,6 @@ describe('Overview assembly: custom cards on auto-hidden sections (#429)', () =>
   });
 });
 
-
 describe('Overview assembly: native section strategies with manual cards', () => {
   const strategy = { type: 'device', device_id: 'nas' };
   const nasCard = { type: 'custom:nas-card', nas: 'Lindes NAS' };
@@ -105,5 +104,99 @@ describe('Overview assembly: native section strategies with manual cards', () =>
     });
     const stacked = sections.find((s) => s.type === 'custom:simon42-stacked-section');
     expect(stacked?.sections).toEqual([{ type: 'grid', cards: [nasCard] }, { strategy }]);
+  });
+});
+
+// ----------------------------------------------------------------------------
+// Opt-in sections honour hidden_section_headings (#517)
+// ----------------------------------------------------------------------------
+// Each opt-in section has content in this fixture, so it renders. With its
+// key in hidden_section_headings it keeps its cards but drops the heading
+// card; without the option (default) the heading stays first.
+
+const OPT_IN_SECTIONS = [
+  { key: 'plants', toggle: 'show_plants_section', icon: 'mdi:flower-tulip', entity: 'plant.ficus' },
+  { key: 'agenda', toggle: 'show_agenda_section', icon: 'mdi:calendar', entity: 'calendar.family' },
+  { key: 'todos', toggle: 'show_todos_section', icon: 'mdi:format-list-checks', entity: 'todo.shopping' },
+  { key: 'persons', toggle: 'show_persons_section', icon: 'mdi:account-group', entity: 'person.anna' },
+  { key: 'vacuums', toggle: 'show_vacuums_section', icon: 'mdi:robot-vacuum', entity: 'vacuum.robi' },
+  { key: 'maintenance', toggle: 'show_maintenance_section', icon: 'mdi:update', entity: 'update.router' },
+] as const;
+
+function hassWithOptInContent() {
+  return makeHass({
+    areas: [{ area_id: 'kitchen', name: 'Kitchen' }],
+    entities: [
+      { entity_id: 'light.kitchen', area_id: 'kitchen', state: 'on' },
+      { entity_id: 'plant.ficus', state: 'ok' },
+      { entity_id: 'calendar.family', state: 'off' },
+      { entity_id: 'todo.shopping', state: '2' },
+      { entity_id: 'person.anna', state: 'home' },
+      { entity_id: 'vacuum.robi', state: 'docked' },
+      { entity_id: 'update.router', state: 'on' },
+    ],
+  });
+}
+
+async function generateOptInSections(dashboardConfig: Simon42StrategyConfig): Promise<LovelaceSectionConfig[]> {
+  Registry.resetForTesting();
+  const view = await Simon42ViewOverviewStrategy.generate({ dashboardConfig }, hassWithOptInContent());
+  return (view.sections ?? []) as LovelaceSectionConfig[];
+}
+
+function findSectionWithEntity(sections: LovelaceSectionConfig[], entity: string): LovelaceSectionConfig | undefined {
+  return sections.find((s) =>
+    s.cards?.some(
+      (c) => c.entity === entity || (Array.isArray(c.entities) && (c.entities as string[]).includes(entity))
+    )
+  );
+}
+
+describe('Overview assembly: hidden_section_headings for opt-in sections (#517)', () => {
+  for (const sec of OPT_IN_SECTIONS) {
+    it(`keeps the "${sec.key}" heading by default`, async () => {
+      const sections = await generateOptInSections({ [sec.toggle]: true } as Simon42StrategyConfig);
+      const section = findSectionWithEntity(sections, sec.entity);
+      expect(section).toBeDefined();
+      expect(section?.cards?.[0]).toMatchObject({ type: 'heading', icon: sec.icon });
+    });
+
+    it(`drops the "${sec.key}" heading when hidden via hidden_section_headings`, async () => {
+      const sections = await generateOptInSections({
+        [sec.toggle]: true,
+        hidden_section_headings: [sec.key],
+      } as Simon42StrategyConfig);
+      const section = findSectionWithEntity(sections, sec.entity);
+      expect(section).toBeDefined();
+      expect(section?.cards?.some((c) => c.type === 'heading')).toBe(false);
+      expect(section?.cards?.length).toBeGreaterThan(0);
+    });
+  }
+
+  it('hides only the listed heading, the other opt-in sections keep theirs', async () => {
+    const sections = await generateOptInSections({
+      show_vacuums_section: true,
+      show_persons_section: true,
+      hidden_section_headings: ['vacuums'],
+    });
+    expect(findSectionWithEntity(sections, 'vacuum.robi')?.cards?.some((c) => c.type === 'heading')).toBe(false);
+    expect(findSectionWithEntity(sections, 'person.anna')?.cards?.[0]).toMatchObject({ type: 'heading' });
+  });
+
+  it('drops the heading of an anchor section too (custom cards on an empty todos section)', async () => {
+    const hass = hassWithoutTodos();
+    Registry.resetForTesting();
+    const view = await Simon42ViewOverviewStrategy.generate(
+      {
+        dashboardConfig: {
+          show_todos_section: true,
+          hidden_section_headings: ['todos'],
+          custom_cards: [{ target_section: 'todos', parsed_config: SWIPE_CARD }],
+        },
+      },
+      hass
+    );
+    const todos = findTodosSection((view.sections ?? []) as LovelaceSectionConfig[]);
+    expect(todos?.cards?.map((c) => c.type)).toEqual([SWIPE_CARD.type]);
   });
 });

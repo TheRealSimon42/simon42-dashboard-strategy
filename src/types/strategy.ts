@@ -33,7 +33,13 @@ export type HeadingKey =
   | 'areas'
   | 'areas_other'
   | 'weather'
-  | 'energy';
+  | 'energy'
+  | 'plants'
+  | 'agenda'
+  | 'todos'
+  | 'persons'
+  | 'vacuums'
+  | 'maintenance';
 
 export const ALL_HEADING_KEYS: HeadingKey[] = [
   'overview',
@@ -44,6 +50,12 @@ export const ALL_HEADING_KEYS: HeadingKey[] = [
   'areas_other',
   'weather',
   'energy',
+  'plants',
+  'agenda',
+  'todos',
+  'persons',
+  'vacuums',
+  'maintenance',
 ];
 
 // -- Stack Ordering (per-area room view) ------------------------------
