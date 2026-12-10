@@ -536,7 +536,7 @@
     "show_maintenance_activity": "Aktivitätsverlauf anzeigen",
     "show_maintenance_activity_desc": "Logbuch der letzten 24 Stunden in der Seitenleiste — nur für die Entitäten, die diese Ansicht gerade meldet (anstehende Updates, nicht verfügbare Geräte, kritische Batterien). Blendet sich ohne Logbuch-Integration oder ohne Meldungen automatisch aus.",
     "add_custom_view_ref": "+ View aus Dashboard referenzieren",
-    "custom_views_ref_help": "Referenzierte Views werden bei jedem Laden live aus dem Quell-Dashboard übernommen – Änderungen dort erscheinen automatisch auch hier. Dashboards, die selbst von einer Strategy generiert werden, können nicht referenziert werden.",
+    "custom_views_ref_help": "Referenzierte Views werden bei jedem Laden live aus dem Quell-Dashboard übernommen – Änderungen dort erscheinen automatisch auch hier. Dashboards, die selbst von einer Strategy generiert werden, können nicht referenziert werden. Ohne eigenes Icon übernimmt die View das Icon der Quell-View, sonst das des Quell-Dashboards.",
     "ref_loading": "Dashboards werden geladen …",
     "ref_no_dashboards": "Keine referenzierbaren Dashboards gefunden",
     "ref_select_dashboard": "Dashboard wählen …",
