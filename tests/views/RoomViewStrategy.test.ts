@@ -265,3 +265,79 @@ describe('room buttons (#535)', () => {
     expect(view).toEqual(await roomView({}));
   });
 });
+
+// light_group_scene_chips_in_rooms (#503): a light group's scenes as chips
+// on the group in room views (opt-in), and show_scenes_section_in_rooms
+// (opt-out) to drop the then duplicate flat scenes block. Without either key
+// the room view must be exactly what it was before: scenes block, and a
+// lights card config without any scene_chips key.
+describe('room scenes — chips on the light group (#503)', () => {
+  function sceneSpec(): HassFixtureSpec {
+    return {
+      areas: [AREA],
+      entities: [
+        {
+          entity_id: 'light.wohnzimmer',
+          area_id: 'wohnzimmer',
+          state: 'on',
+          attributes: { friendly_name: 'Wohnzimmer', supported_color_modes: ['color_temp'] },
+        },
+        {
+          entity_id: 'scene.wohnzimmer_entspannen',
+          area_id: 'wohnzimmer',
+          state: '2026-10-05T12:00:00+00:00',
+          attributes: { friendly_name: 'Wohnzimmer Entspannen', entity_id: ['light.wohnzimmer'] },
+        },
+      ],
+    };
+  }
+
+  async function roomCards(dashboardConfig: Record<string, unknown>): Promise<LovelaceCardConfig[]> {
+    const spec = sceneSpec();
+    const hass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(hass, dashboardConfig);
+    const view = await RoomStrategy.generate({ area: AREA, dashboardConfig }, hass);
+    return (view.sections ?? []).flatMap((s) => s.cards ?? []);
+  }
+
+  function lightsCard(cards: LovelaceCardConfig[]): LovelaceCardConfig | undefined {
+    for (const card of cards) {
+      if (card.type === 'custom:simon42-lights-group-card') return card;
+      const inner = (card.cards as LovelaceCardConfig[] | undefined)?.find(
+        (c) => c.type === 'custom:simon42-lights-group-card'
+      );
+      if (inner) return inner;
+    }
+    return undefined;
+  }
+
+  function sceneTiles(cards: LovelaceCardConfig[]): string[] {
+    return cards.filter((c) => c.type === 'tile' && String(c.entity).startsWith('scene.')).map((c) => String(c.entity));
+  }
+
+  it('without the options: scenes block stays, lights card has no scene_chips key', async () => {
+    const cards = await roomCards({});
+    expect(sceneTiles(cards)).toEqual(['scene.wohnzimmer_entspannen']);
+    const card = lightsCard(cards);
+    expect(card).toBeDefined();
+    expect(card && 'scene_chips' in card).toBe(false);
+  });
+
+  it('options set to their defaults generate the identical view', async () => {
+    const plain = await roomCards({});
+    const defaults = await roomCards({ light_group_scene_chips_in_rooms: false, show_scenes_section_in_rooms: true });
+    expect(JSON.stringify(defaults)).toBe(JSON.stringify(plain));
+  });
+
+  it('light_group_scene_chips_in_rooms hands the chips flag to the lights card and keeps the block', async () => {
+    const cards = await roomCards({ light_group_scene_chips_in_rooms: true });
+    expect(lightsCard(cards)?.scene_chips).toBe(true);
+    expect(sceneTiles(cards)).toEqual(['scene.wohnzimmer_entspannen']);
+  });
+
+  it('show_scenes_section_in_rooms: false drops the scenes block', async () => {
+    const cards = await roomCards({ light_group_scene_chips_in_rooms: true, show_scenes_section_in_rooms: false });
+    expect(sceneTiles(cards)).toEqual([]);
+    expect(lightsCard(cards)?.scene_chips).toBe(true);
+  });
+});
