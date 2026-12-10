@@ -198,6 +198,20 @@ describe('createOverviewSection', () => {
     });
   });
 
+  it('passes covers_closed_position to the covers tile only when set (#549)', () => {
+    const hass = makeHass({});
+    Registry.initialize(hass, {});
+    function coversTile(config: Record<string, unknown>): Record<string, unknown> | undefined {
+      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+      return (section?.cards ?? [])
+        .filter((c) => c.type === 'horizontal-stack')
+        .flatMap((s) => (s.cards ?? []) as Record<string, unknown>[])
+        .find((t) => t.summary_type === 'covers');
+    }
+    expect(coversTile({})).not.toHaveProperty('closed_position');
+    expect(coversTile({ covers_closed_position: 12 })?.closed_position).toBe(12);
+  });
+
   it('passes hidden_areas to the lights/covers/climate tiles only with hide_hidden_areas_in_summaries (#428)', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});

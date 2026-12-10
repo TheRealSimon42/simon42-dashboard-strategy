@@ -8,6 +8,7 @@ interface SummaryCardInternals {
   hass?: HomeAssistant;
   setConfig(config: Record<string, unknown>): void;
   _getRelevantEntities(): void;
+  _calculateCount(): number;
   _relevantEntityIds?: Set<string>;
 }
 
@@ -66,5 +67,36 @@ beforeEach(() => {
 describe('security summary', () => {
   it('does not count entities labeled no_security', () => {
     expect(relevantSecurityIds(hass)).toEqual(['binary_sensor.haustuer', 'lock.haustuer']);
+  });
+});
+
+describe('covers summary — covers_closed_position (#549)', () => {
+  function openCovers(cardConfig: Record<string, unknown>): number {
+    Registry.resetForTesting();
+    const positioned = makeHass({
+      entities: [
+        { entity_id: 'cover.zu88', state: 'open', attributes: { device_class: 'shutter', current_position: 12 } },
+        { entity_id: 'cover.halb', state: 'open', attributes: { device_class: 'shutter', current_position: 50 } },
+        { entity_id: 'cover.markise', state: 'open', attributes: { device_class: 'awning', current_position: 5 } },
+        { entity_id: 'cover.zu', state: 'closed', attributes: { device_class: 'shutter', current_position: 0 } },
+      ],
+    });
+    Registry.initialize(positioned, {});
+    const Card = defined.get('simon42-summary-card');
+    if (!Card) throw new Error('summary card not registered');
+    const card = new Card();
+    card.setConfig({ summary_type: 'covers', ...cardConfig });
+    card.hass = positioned;
+    card._getRelevantEntities();
+    return card._calculateCount();
+  }
+
+  it('counts every open cover without the option', () => {
+    expect(openCovers({})).toBe(3);
+  });
+
+  it('does not count covers at or below the position as open (awnings excepted)', () => {
+    expect(openCovers({ closed_position: 12 })).toBe(2);
+    expect(openCovers({ closed_position: 50 })).toBe(1);
   });
 });

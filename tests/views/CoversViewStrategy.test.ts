@@ -40,6 +40,16 @@ async function coverCards(config: Simon42StrategyConfig): Promise<LovelaceCardCo
   });
 }
 
+describe('covers view — covers_closed_position (#549)', () => {
+  it('passes the position to every group card when set, and no key by default', async () => {
+    for (const card of await coverCards({})) expect(card).not.toHaveProperty('closed_position');
+    const cards = await coverCards({ covers_closed_position: 12 });
+    expect(cards).toHaveLength(6);
+    // The card itself leaves awnings and windows out of the rule
+    for (const card of cards) expect(card.closed_position).toBe(12);
+  });
+});
+
 describe('covers view — hidden overview areas', () => {
   const HIDDEN_KAMMER: Simon42StrategyConfig = { areas_display: { hidden: ['abstellkammer'] } };
 
@@ -69,5 +79,48 @@ describe('covers view — hidden overview areas', () => {
     for (const card of cards) {
       expect(card).not.toHaveProperty('hidden_areas');
     }
+  });
+});
+
+describe('covers view — group_covers_by_state (#444)', () => {
+  function groupTypes(cards: LovelaceCardConfig[]): unknown[] {
+    return cards.map(function groupType(card) {
+      return [card.device_classes?.join(), card.group_type];
+    });
+  }
+
+  it('keeps the open/closed split per category by default and with the option set to true', async () => {
+    const expected = [
+      ['blind,curtain,shade,shutter', 'open'],
+      ['blind,curtain,shade,shutter', 'closed'],
+      ['awning', 'open'],
+      ['awning', 'closed'],
+      ['window', 'open'],
+      ['window', 'closed'],
+    ];
+    expect(groupTypes(await coverCards({}))).toEqual(expected);
+    expect(groupTypes(await coverCards({ group_covers_by_state: true }))).toEqual(expected);
+  });
+
+  it('builds one combined group card per category when the option is off', async () => {
+    const cards = await coverCards({
+      group_covers_by_state: false,
+      show_partially_open_covers: true,
+      group_covers_by_floors: true,
+      group_covers_by_areas: true,
+    });
+    expect(groupTypes(cards)).toEqual([
+      ['blind,curtain,shade,shutter', 'all'],
+      ['awning', 'all'],
+      ['window', 'all'],
+    ]);
+    // The partial split has no meaning in one combined list
+    for (const card of cards) expect(card).not.toHaveProperty('show_partially_open');
+    // Floor and area grouping stay as configured: floors for the main group
+    // only (awnings and windows stay unsplit, as in the state-grouped view)
+    expect(cards.map((card) => card.group_by_floors)).toEqual([true, undefined, undefined]);
+    for (const card of cards) expect(card.group_by_areas).toBe(true);
+    expect(cards.at(1)?.heading_all).toBeTruthy();
+    expect(cards.at(2)?.heading_all).toBeTruthy();
   });
 });
