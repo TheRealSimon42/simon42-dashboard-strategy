@@ -12,6 +12,7 @@ import type {
 import type { AreaRegistryEntry, EntityRegistryEntry } from '../types/registries';
 import type { AreaCustomSection, RoomEntities, SensorEntities, StackKey } from '../types/strategy';
 import { mergeStacksOrder, sortByFriendlyName, sortByLastChanged, stripAreaName } from '../utils/name-utils';
+import { primeUserEntityNames } from '../utils/entity-names';
 import { buildAreaCustomSections } from '../sections/CustomSections';
 import { Registry } from '../Registry';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
@@ -22,6 +23,7 @@ import {
   applyBadgeGroupOptions,
   isDefaultShowName,
   isEnergyBlockSensor,
+  isRadonSensor,
   isWindowContactDeviceClass,
   resolveShowName,
   selectBadgeEntitiesOfType,
@@ -267,6 +269,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       pm10: [],
       co2: [],
       voc: [],
+      radon: [],
       motion: [],
       occupancy: [],
       illuminance: [],
@@ -275,6 +278,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       battery: [],
       window: [],
       door: [],
+      garage_door: [],
       smoke: [],
       gas: [],
       heat: [],
@@ -283,6 +287,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     // Main categorization loop — use pre-filtered visible entities from Registry
     // (no hidden, no_dboard, config/diagnostic, config-hidden)
     const visibleEntities = Registry.getVisibleEntitiesForArea(area.area_id);
+
+    // User-given entity names (#540): one registry lookup before the tiles get their names
+    await primeUserEntityNames(hass, [
+      ...visibleEntities.map((entity) => entity.entity_id),
+      ...getAreasRoomPins(dashboardConfig, area),
+    ]);
 
     // UPS/USV block (opt-in): detected devices are rendered as their own
     // per-device section; their entities leave the normal categorization.
@@ -406,6 +416,10 @@ class Simon42ViewRoomStrategy extends HTMLElement {
           sensorEntities.absolute_humidity.push(entityId);
           continue;
         }
+        if (isRadonSensor(deviceClass, unit)) {
+          sensorEntities.radon.push(entityId);
+          continue;
+        }
         if (deviceClass === 'pm1' || entityId.includes('pm_1') || /(^|_)pm1($|_)/.test(entityId)) {
           sensorEntities.pm1.push(entityId);
           continue;
@@ -450,6 +464,10 @@ class Simon42ViewRoomStrategy extends HTMLElement {
         }
         if (deviceClass === 'door') {
           sensorEntities.door.push(entityId);
+          continue;
+        }
+        if (deviceClass === 'garage_door') {
+          sensorEntities.garage_door.push(entityId);
           continue;
         }
         if (deviceClass === 'smoke') {
@@ -530,6 +548,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       [sensorEntities.pm10, 'pm10'],
       [sensorEntities.co2, 'carbon_dioxide'],
       [sensorEntities.voc, 'volatile_organic_compounds'],
+      [sensorEntities.radon, 'radon'],
       [sensorEntities.illuminance, 'illuminance'],
       [sensorEntities.battery, 'battery'],
       [sensorEntities.motion, 'motion'],
@@ -555,6 +574,9 @@ class Simon42ViewRoomStrategy extends HTMLElement {
     }
     if (dashboardConfig.show_door_contacts_in_rooms !== false) {
       for (const id of sensorEntities.door) addCandidate(id, 'door', 'door');
+    }
+    if (dashboardConfig.show_garage_door_contacts_in_rooms === true) {
+      for (const id of sensorEntities.garage_door) addCandidate(id, 'garage_door', 'garage_door');
     }
 
     // badges.hidden / badges.additional apply ONLY here — the Registry
