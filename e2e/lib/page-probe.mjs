@@ -102,3 +102,16 @@ export function findEditDashboardButton(iconPath) {
   }
   return find(document);
 }
+
+// Runs INSIDE the browser page. The config of every badge the current view renders (hui-badge.config), in DOM order.
+export function collectBadgeConfigs() {
+  const configs = [];
+  function walk(root) {
+    for (const element of root.querySelectorAll('*')) {
+      if (element.localName === 'hui-badge' && element.config) configs.push(JSON.parse(JSON.stringify(element.config)));
+      if (element.shadowRoot) walk(element.shadowRoot);
+    }
+  }
+  walk(document);
+  return configs;
+}

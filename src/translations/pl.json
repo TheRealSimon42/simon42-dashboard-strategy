@@ -231,6 +231,8 @@
     "section_visibility_desc": "Opcjonalnie ukryj sekcję, dopóki wybrana encja nie znajdzie się w określonym stanie. Możesz np. pokazywać Agendę tylko w dni robocze (encja: calendar.workday_sensor, stan: on) albo sekcję Energii tylko w ciągu dnia (encja: sun.sun, stan: above_horizon). Pozostaw pole encji puste, aby wyłączyć warunek dla danej sekcji.",
     "section_visibility_entity": "Encja:",
     "section_visibility_state": "Stan:",
+    "agenda_calendar_entities_desc": "Wybierz kalendarze, które mają się pojawiać w Agendzie. Domyślnie wybrane są wszystkie kalendarze; co najmniej jeden musi pozostać wybrany.",
+    "no_calendar_entities": "Nie znaleziono encji kalendarza.",
     "power_badge_entity": "Plakietka bieżącej mocy",
     "power_badge_none": "Brak (bez plakietki bieżącej mocy)",
     "power_badge_entity_desc": "Opcjonalne. Dodaje małą plakietkę bieżącej mocy do nagłówka przeglądu (obok plakietek osób), pokazującą aktualną wartość wybranego czujnika. Wybierz encję reprezentującą aktualne zużycie mocy (np. moc z sieci lub moc gniazdka). Wymagany jest czujnik z device_class \"power\" albo jednostką W/kW; w przeciwnym razie selektor nie pokaże żadnych opcji.",
