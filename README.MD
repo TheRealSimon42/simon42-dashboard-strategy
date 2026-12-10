@@ -725,6 +725,7 @@ Die Strategy erkennt automatisch die Sprache aus deinen Home Assistant Einstellu
 | 🇭🇺 Magyar | Vollständig *(ab v1.4.2)* |
 | 🇵🇱 Polski | Vollständig *(ab v1.4.2)* |
 | 🇷🇺 Русский | Vollständig *(ab v1.3.5)* |
+| 🇸🇰 Slovenčina | Vollständig *(ab v1.5.1)* |
 
 **Weitere Sprachen hinzufügen:** Erstelle eine neue Datei `src/translations/<code>.json` (z.B. `fr.json`) nach dem Muster von `en.json`, registriere sie in `src/utils/localize.ts` und `scripts/lint-translations.mjs` und öffne einen Pull Request. Führe anschließend `node scripts/lint-translations.mjs`, Tests und Build aus.
 

@@ -11,9 +11,10 @@ import * as en from '../translations/en.json';
 import * as hu from '../translations/hu.json';
 import * as pl from '../translations/pl.json';
 import * as ru from '../translations/ru.json';
+import * as sk from '../translations/sk.json';
 import type { HomeAssistant } from '../types/homeassistant';
 
-const languages: Record<string, unknown> = { de, en, hu, pl, ru };
+const languages: Record<string, unknown> = { de, en, hu, pl, ru, sk };
 const DEFAULT_LANG = 'en';
 
 function getTranslatedString(key: string, lang: string): string | undefined {
