@@ -534,7 +534,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `hidden_cameras` | string[] | `[]` | v1.4.0 | Kameras aus Sicherheits- UND Kamera-Ansicht ausblenden (Checkboxen im Editor; Raum-Ansichten unberührt) |
 | `show_climate_summary` | boolean | `false` | — | Klima-Zusammenfassung |
 | `show_climate_view` | boolean | `false` | v1.4.0 | Klima-Unterseite (/climate) auch ohne Klima-Zusammenfassung bereitstellen |
-| `group_climate_by_areas` | boolean | `false` | v1.5.0 | Klimageräte innerhalb jedes Status-Abschnitts (Heizen/Kühlen/Bereitschaft/Aus) nach Bereichen gruppieren |
+| `group_climate_by_areas` | boolean | `false` | v1.6.0 | Klimageräte innerhalb jedes Status-Abschnitts (Heizen/Kühlen/Bereitschaft/Aus) nach Bereichen gruppieren |
 | `show_battery_summary` | boolean | `true` | — | Batterie-Zusammenfassung |
 | `show_battery_view` | boolean | `false` | v1.4.0 | Batterie-Unterseite (/batteries) auch ohne Batterie-Zusammenfassung bereitstellen |
 | `show_maintenance_summary` | boolean | `false` | v1.4.0 | Wartungs-Kachel + Wartungsseite (/maintenance): anstehende Updates, nicht verfügbare Geräte, kritische Batterien, HA-Reparaturen (eingebaute Karte, HA ≥ 2026.3) |
