@@ -27,17 +27,20 @@ declare global {
 
 interface CoversGroupConfig {
   config?: any;
-  group_type: 'open' | 'closed' | 'partially_open';
+  group_type: 'open' | 'closed' | 'partially_open' | 'all';
   show_partially_open?: boolean;
   device_classes?: string[];
   heading_open?: string;
   heading_closed?: string;
   heading_partial?: string;
+  /** Heading of the combined group (group_type 'all', #444) */
+  heading_all?: string;
   batch_open_text?: string;
   batch_close_text?: string;
   icon_open?: string;
   icon_closed?: string;
   icon_partial?: string;
+  icon_all?: string;
   group_by_floors?: boolean;
   group_by_areas?: boolean;
   /** Areas whose covers this card leaves out entirely (set by the covers view
@@ -386,12 +389,19 @@ class Simon42CoversGroupCard extends LitElement {
     const openText = this._config.batch_open_text || localize('covers.open_all');
     const closeText = this._config.batch_close_text || localize('covers.close_all');
 
-    if (groupType === 'partially_open') {
-      const headingLabel = floorLabel || this._config.heading_partial || localize('covers.partially_open');
+    // Partially open and combined groups mix states, so they get both batch actions
+    if (groupType === 'partially_open' || groupType === 'all') {
+      const isAll = groupType === 'all';
+      const headingLabel =
+        floorLabel ||
+        (isAll
+          ? this._config.heading_all || localize('covers.all')
+          : this._config.heading_partial || localize('covers.partially_open'));
+      const headingIcon = isAll ? this._config.icon_all : this._config.icon_partial;
       return {
         type: 'heading',
         heading: `${headingLabel} (${covers.length})`,
-        icon: floorIcon || this._config.icon_partial || 'mdi:blinds-horizontal',
+        icon: floorIcon || headingIcon || 'mdi:blinds-horizontal',
         badges: [
           {
             type: 'button',
