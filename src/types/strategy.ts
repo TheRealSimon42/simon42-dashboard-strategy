@@ -262,6 +262,7 @@ export interface Simon42StrategyConfig {
   show_locks_in_rooms?: boolean; // default: false
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
+  switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)

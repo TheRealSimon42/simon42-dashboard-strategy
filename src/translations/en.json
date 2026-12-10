@@ -404,6 +404,8 @@
     "show_vacuums_section_in_rooms_desc": "Shows vacuums and lawn mowers in room views under their own heading instead of “Miscellaneous”.",
     "show_switches_section_in_rooms": "Own section for switches & outlets",
     "show_switches_section_in_rooms_desc": "Shows switches and smart plugs in room views under their own heading instead of “Miscellaneous”.",
+    "switches_read_only_in_rooms": "Switches & outlets in room views not switchable",
+    "switches_read_only_in_rooms_desc": "Room views only: the state (on/off) stays visible, but tapping – also on the icon – and holding no longer switch anything and open no details dialog either. Prevents switching things off by accident on a wall tablet. Display only, not access control: the device can still be switched via search, other views or the settings.",
     "show_automations_in_rooms": "Show automations in room views",
     "show_automations_in_rooms_desc": "Shows automations assigned to the area in the respective room views.",
     "show_scripts_in_rooms": "Show scripts in room views",
