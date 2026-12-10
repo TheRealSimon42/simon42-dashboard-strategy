@@ -317,7 +317,7 @@ strategy:
 
 **Räume in der Navigation pinnen** *(ab v1.4.0)* — Sind Raum-Views als Subviews konfiguriert (`show_room_views: false`), lassen sich einzelne Räume per Pin-Button in der Bereichsliste des Editors trotzdem dauerhaft in der oberen Navigation halten (`areas_display.nav_items`).
 
-**Eigene Reihenfolge der Tabs** *(ab v1.5.0)* — Standardmäßig folgen auf die Übersicht die Zusammenfassungs-Views (Lichter, Rollos, Sicherheit, …), danach die Räume und am Ende eigene Views. Im Editor unter „Ansichten → Reihenfolge der Tabs" lassen sich alle Ansichten einzeln per Drag & Drop sortieren — z.B. das Wohnzimmer direkt hinter die Übersicht und die Lichter ans Ende. In der Config landet das als Liste von View-Pfaden:
+**Eigene Reihenfolge der Tabs** *(ab v1.6.0)* — Standardmäßig folgen auf die Übersicht die Zusammenfassungs-Views (Lichter, Rollos, Sicherheit, …), danach die Räume und am Ende eigene Views. Im Editor unter „Ansichten → Reihenfolge der Tabs" lassen sich alle Ansichten einzeln per Drag & Drop sortieren — z.B. das Wohnzimmer direkt hinter die Übersicht und die Lichter ans Ende. In der Config landet das als Liste von View-Pfaden:
 
 ```yaml
 views_order:
@@ -694,7 +694,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 |--------|-----|----------|------|-------------|
 | `show_summary_views` | boolean | `false` | — | Summary-Views in Navigation |
 | `show_room_views` | boolean | `false` | — | Raum-Views in Navigation |
-| `views_order` | string[] | — | v1.5.0 | Eigene Tab-Reihenfolge als Liste von View-Pfaden (Summary-Views, Bereichs-IDs, Pfade eigener Views). Übersicht bleibt vorne, nicht gelistete Views folgen in Standard-Reihenfolge dahinter. Hat Vorrang vor `after_view` (siehe oben) |
+| `views_order` | string[] | — | v1.6.0 | Eigene Tab-Reihenfolge als Liste von View-Pfaden (Summary-Views, Bereichs-IDs, Pfade eigener Views). Übersicht bleibt vorne, nicht gelistete Views folgen in Standard-Reihenfolge dahinter. Hat Vorrang vor `after_view` (siehe oben) |
 | `group_lights_by_floors` | boolean | `false` | — | Lichter nach Etagen gruppieren |
 | `group_lights_by_areas` | boolean | `false` | v1.4.0 | Lichter nach Bereichen gruppieren |
 | `nested_light_groups` | boolean | `false` | v1.3.5 | Verschachtelte Lichtgruppen aufklappbar rendern |
@@ -713,7 +713,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `custom_cards_heading` | string | `"Eigene Karten"` | — | Überschrift der Custom Cards Section |
 | `custom_cards_icon` | string | `"mdi:cards"` | — | Icon der Custom Cards Section |
 | `custom_sections` | object[] | `[]` | v1.4.0 | Eigene Section-Blöcke auf der Übersicht (Key + kompletter Section-Code als YAML — siehe oben) |
-| `custom_views` | object[] | `[]` | — | Eigene Views via YAML oder als Referenz auf eine View eines anderen Dashboards (`ref_dashboard` + `ref_view`, ab v1.4.0). Mit `after_view` (ab v1.4.0) lässt sich die View hinter einer beliebigen generierten View einsortieren — z.B. zwischen zwei Räumen (Wert = View-Pfad, etwa die Bereichs-ID; Dropdown im Editor). Ohne `after_view` erscheint sie wie bisher am Ende. Ein gesetztes `views_order` (ab v1.5.0) hat Vorrang |
+| `custom_views` | object[] | `[]` | — | Eigene Views via YAML oder als Referenz auf eine View eines anderen Dashboards (`ref_dashboard` + `ref_view`, ab v1.4.0). Mit `after_view` (ab v1.4.0) lässt sich die View hinter einer beliebigen generierten View einsortieren — z.B. zwischen zwei Räumen (Wert = View-Pfad, etwa die Bereichs-ID; Dropdown im Editor). Ohne `after_view` erscheint sie wie bisher am Ende. Ein gesetztes `views_order` (ab v1.6.0) hat Vorrang |
 
 </details>
 
