@@ -399,6 +399,8 @@
     "show_vacuums_section_in_rooms_desc": "Zeigt Saug- und Mähroboter in den Raum-Ansichten unter einer eigenen Überschrift statt unter „Sonstiges“.",
     "show_switches_section_in_rooms": "Schalter & Steckdosen als eigenen Abschnitt",
     "show_switches_section_in_rooms_desc": "Zeigt Schalter und smarte Steckdosen in den Raum-Ansichten unter einer eigenen Überschrift statt unter „Sonstiges“.",
+    "switches_read_only_in_rooms": "Schalter & Steckdosen in Raum-Ansichten nicht schaltbar",
+    "switches_read_only_in_rooms_desc": "Nur in den Raum-Ansichten: Der Status (An/Aus) bleibt sichtbar, aber Tippen – auch aufs Icon – und Halten schalten nichts mehr und öffnen auch keinen Detail-Dialog. Schützt vor versehentlichem Ausschalten am Wandtablet. Reine Anzeige, kein Zugriffsschutz: Über die Suche, andere Ansichten oder die Einstellungen lässt sich das Gerät weiter schalten.",
     "show_automations_in_rooms": "Automationen in Raum-Ansichten anzeigen",
     "show_automations_in_rooms_desc": "Zeigt dem Bereich zugeordnete Automationen in den jeweiligen Raum-Ansichten an.",
     "show_scripts_in_rooms": "Skripte in Raum-Ansichten anzeigen",

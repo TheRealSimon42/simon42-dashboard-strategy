@@ -309,6 +309,8 @@ strategy:
 
 **Reihenfolge der Raum-Blöcke** *(ab v1.4.0)* — Die automatisch erzeugten Blöcke einer Raum-Ansicht (Kameras, Lichter, Schlösser, Klima, Rollos, Medien, Szenen, Sonstiges, …) lassen sich pro Raum per Drag & Drop sortieren: im Editor beim jeweiligen Bereich unter „Reihenfolge der Raum-Blöcke". In der Config landet das als `areas_options.{bereich}.stacks_order`. Nicht vorhandene Blöcke werden als inaktive Chips angezeigt; `room_pins_first` wird weiterhin berücksichtigt, solange keine eigene Reihenfolge gesetzt ist.
 
+**Schalter & Steckdosen nur anzeigen** *(ab v1.6.0)* — `switches_read_only_in_rooms: true` (Editor: Bereiche → „Schalter & Steckdosen in Raum-Ansichten nicht schaltbar“) lässt Schalter und smarte Steckdosen in den Raum-Ansichten nur ihren Status zeigen: Tippen, auch aufs Icon, und Halten schalten nichts und öffnen keinen Detail-Dialog. Gedacht gegen versehentliches Ausschalten von NAS, Kühlschrank & Co. am Wandtablet. Das ist reine Anzeige, kein Zugriffsschutz: Über die Suche, andere Ansichten oder die Einstellungen lässt sich das Gerät weiterhin schalten. Standard aus, also alles wie bisher.
+
 **USV-Block** *(ab v1.4.0, opt-in)* — `show_ups_in_rooms` zeigt pro erkannter USV einen eigenen Block mit Akku-Gauge (Schwellwerte folgen den Batterie-Einstellungen) und den zugehörigen Sensoren. Die Erkennung ist bewusst konservativ: dedizierte USV-Integrationen (NUT, apcupsd) oder Geräte mit „USV"/„UPS" im Namen. Einzelne Sensoren lassen sich über die USV-Gruppe im Bereichs-Editor ausblenden.
 
 **Energie-Block** *(ab v1.4.0, opt-in)* — `show_energy_in_rooms` zeigt die Leistungs-, Energie-, Wasser- und Gas-Sensoren eines Bereichs als eigenen Block in der Raum-Ansicht.
@@ -648,6 +650,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_locks_in_rooms` | boolean | `false` | — | Schlösser in Raum-Views |
 | `show_cover_controls_in_rooms` | boolean | `true` | v1.4.0 | Hoch/Stopp/Runter-Sammel-Buttons an den Rollo- und Vorhang-Überschriften in Raum-Views (Fenster/Türen/Garagentore ausgenommen) |
 | `show_switches_section_in_rooms` | boolean | `false` | v1.4.0 | Schalter & smarte Steckdosen als eigener Abschnitt „Schalter & Steckdosen“ statt unter „Sonstiges“ |
+| `switches_read_only_in_rooms` | boolean | `false` | v1.6.0 | Schalter & smarte Steckdosen in den Raum-Ansichten nur anzeigen: Status bleibt sichtbar, Tippen (auch aufs Icon) und Halten tun nichts und öffnen keinen Detail-Dialog (`tap_action`/`icon_tap_action`/`hold_action: none`). Reine Anzeige, kein Zugriffsschutz — über Suche, andere Ansichten oder Einstellungen bleibt das Gerät schaltbar. Gilt unter „Sonstiges“ und im eigenen Abschnitt |
 | `show_automations_in_rooms` | boolean | `false` | — | Automationen in Raum-Views |
 | `show_scripts_in_rooms` | boolean | `false` | — | Skripte in Raum-Views |
 | `show_cameras_in_rooms` | boolean | `true` | v1.4.0 | Kamera-Streams in Raum-Views |

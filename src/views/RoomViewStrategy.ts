@@ -965,6 +965,12 @@ class Simon42ViewRoomStrategy extends HTMLElement {
 
     // Switches & plugs — by default part of the Misc section below;
     // opt-in own combined section via show_switches_section_in_rooms (#376).
+    // switches_read_only_in_rooms (#542): tap, icon tap and hold do nothing,
+    // the tile only shows the state. Display logic, not access control.
+    const switchesReadOnly = dashboardConfig.switches_read_only_in_rooms === true;
+    const readOnlyActions = switchesReadOnly
+      ? { tap_action: { action: 'none' }, icon_tap_action: { action: 'none' }, hold_action: { action: 'none' } }
+      : {};
     const switchCards: LovelaceCardConfig[] = [];
     for (const e of roomEntities.switches)
       switchCards.push({
@@ -973,6 +979,7 @@ class Simon42ViewRoomStrategy extends HTMLElement {
         name: stripAreaName(e, area, hass),
         vertical: false,
         state_content: 'last_changed',
+        ...readOnlyActions,
       });
 
     const ownSwitchSection = dashboardConfig.show_switches_section_in_rooms === true;
