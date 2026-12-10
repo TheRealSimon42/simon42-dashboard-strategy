@@ -161,6 +161,15 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
         )}
         <div class="description">${localize('editor.show_partially_open_covers_desc')}</div>
 
+        <div class="form-row">
+          <label for="covers-closed-position" style="min-width: 140px;">${localize('editor.covers_closed_position')}</label>
+          <input type="number" id="covers-closed-position" min="0" max="99"
+            .value=${String(host._config.covers_closed_position ?? 0)}
+            style="width: 70px;"
+            @change=${(e: Event) => coversClosedPositionChanged(host, e)} /> %
+        </div>
+        <div class="description">${localize('editor.covers_closed_position_desc')}</div>
+
         ${host._renderCheckbox(
           'group-covers-by-floors',
           localize('editor.group_covers_by_floors'),
@@ -176,6 +185,14 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
           (checked) => host._toggleChanged('group_covers_by_areas', checked, false)
         )}
         <div class="description">${localize('editor.group_covers_by_areas_desc')}</div>
+
+        ${host._renderCheckbox(
+          'group-covers-by-state',
+          localize('editor.group_covers_by_state'),
+          host._config.group_covers_by_state !== false,
+          (checked) => host._toggleChanged('group_covers_by_state', checked, true)
+        )}
+        <div class="description">${localize('editor.group_covers_by_state_desc')}</div>
       </div>
 
       ${host._renderCheckbox(
@@ -948,6 +965,17 @@ function summariesColumnsChanged(host: StrategyEditorHost, columns: 2 | 4): void
     delete newConfig.summaries_columns;
   }
 
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
+/** 0 (or empty) = HA's state decides, the default — the key is removed then. */
+function coversClosedPositionChanged(host: StrategyEditorHost, e: Event): void {
+  const raw = (e.target as HTMLInputElement).value.trim();
+  const value = raw === '' ? 0 : parseInt(raw, 10);
+  if (isNaN(value) || value < 0 || value > 99) return;
+  const newConfig: Simon42StrategyConfig = { ...host._config, covers_closed_position: value };
+  if (value === 0) delete newConfig.covers_closed_position;
   host._config = newConfig;
   host._fireConfigChanged(newConfig);
 }

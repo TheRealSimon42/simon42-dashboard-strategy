@@ -563,6 +563,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_covers_summary` | boolean | `true` | — | Rollo-Zusammenfassung |
 | `show_covers_view` | boolean | `false` | v1.4.0 | Rollo-Unterseite (/covers) auch ohne Rollo-Zusammenfassung bereitstellen |
 | `show_partially_open_covers` | boolean | `false` | — | Teiloffene Rollos separat anzeigen |
+| `covers_closed_position` | number | — | v1.6.0 | Rollos gelten schon ab dieser Position als geschlossen (HA-Position: 0 = ganz zu, 100 = ganz offen). Beispiel `12`: ein Rollo, das zu 88 % heruntergefahren ist, zählt in Rollo-Zusammenfassung und Rollo-Ansicht als geschlossen. Ohne Wert (oder `0`) entscheidet wie bisher der HA-Zustand. Markisen und Fenster sind ausgenommen |
 | `show_security_summary` | boolean | `true` | — | Sicherheits-Zusammenfassung |
 | `show_security_view` | boolean | `false` | v1.4.0 | Sicherheits-Unterseite (/security) auch ohne Sicherheits-Zusammenfassung bereitstellen |
 | `show_cameras_in_security` | boolean | `false` | v1.4.0 | Kameras als kompakte Karten in der Sicherheits-Ansicht (Überschrift verlinkt zur Kamera-Ansicht, falls aktiviert) |
@@ -705,6 +706,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `lights_sort_by` | `last_changed` \| `name` | `last_changed` | v1.4.0 | Lichter alphabetisch statt nach letzter Änderung sortieren |
 | `group_covers_by_floors` | boolean | `false` | v1.4.0 | Rollos nach Etagen gruppieren |
 | `group_covers_by_areas` | boolean | `false` | v1.4.0 | Rollos nach Bereichen gruppieren |
+| `group_covers_by_state` | boolean | `true` | v1.6.0 | Rollos nach offen/geschlossen (und teiloffen) gruppieren. `false` zeigt alle Rollos einer Art (Rollos, Markisen, Fenster) in einer gemeinsamen Liste mit Sammel-Buttons zum Öffnen und Schließen; Etagen- und Bereichsgruppierung bleiben, `show_partially_open_covers` wirkt dann nicht |
 | `view_visible_users` | object | `{}` | v1.4.0 | Views (Tab + Übersichts-Einstiege) nur für bestimmte HA-Benutzer anzeigen (siehe oben) |
 | `section_visible_users` | object | `{}` | v1.4.0 | Übersichts-Sections nur für bestimmte HA-Benutzer anzeigen (siehe oben) |
 

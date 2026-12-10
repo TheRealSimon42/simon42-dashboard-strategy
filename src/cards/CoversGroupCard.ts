@@ -11,7 +11,7 @@ import { localize } from '../utils/localize';
 import { isEntityCurrentlyAvailable } from '../utils/availability-utils';
 import { getVisibleAreasFromHass } from '../utils/name-utils';
 import type { AreasDisplay } from '../types/strategy';
-import { isCoverRelevantForGroup } from '../utils/cover-state-utils';
+import { effectiveCoverState, isCoverRelevantForGroup } from '../utils/cover-state-utils';
 import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
 
 interface LovelaceCardElement extends HTMLElement {
@@ -27,19 +27,25 @@ declare global {
 
 interface CoversGroupConfig {
   config?: any;
-  group_type: 'open' | 'closed' | 'partially_open';
+  group_type: 'open' | 'closed' | 'partially_open' | 'all';
   show_partially_open?: boolean;
   device_classes?: string[];
   heading_open?: string;
   heading_closed?: string;
   heading_partial?: string;
+  /** Heading of the combined group (group_type 'all', #444) */
+  heading_all?: string;
   batch_open_text?: string;
   batch_close_text?: string;
   icon_open?: string;
   icon_closed?: string;
   icon_partial?: string;
+  icon_all?: string;
   group_by_floors?: boolean;
   group_by_areas?: boolean;
+  /** covers_closed_position (#549): open covers at or below this position
+   *  count as closed. Unset = HA's own state decides. */
+  closed_position?: number;
   /** Areas whose covers this card leaves out entirely (set by the covers view
    *  from areas_display.hidden with hide_hidden_areas_in_summaries, #428).
    *  Unset = every visible cover, whatever its area. */
@@ -198,7 +204,13 @@ class Simon42CoversGroupCard extends LitElement {
       if (!state) continue;
 
       const position = (state.attributes as any)?.current_position;
-      if (isCoverRelevantForGroup(state.state, position, groupType, showPartiallyOpen)) relevant.push(id);
+      const bucketState = effectiveCoverState(
+        state.state,
+        position,
+        state.attributes.device_class,
+        this._config.closed_position
+      );
+      if (isCoverRelevantForGroup(bucketState, position, groupType, showPartiallyOpen)) relevant.push(id);
     }
 
     relevant.sort((a, b) => {
@@ -386,12 +398,19 @@ class Simon42CoversGroupCard extends LitElement {
     const openText = this._config.batch_open_text || localize('covers.open_all');
     const closeText = this._config.batch_close_text || localize('covers.close_all');
 
-    if (groupType === 'partially_open') {
-      const headingLabel = floorLabel || this._config.heading_partial || localize('covers.partially_open');
+    // Partially open and combined groups mix states, so they get both batch actions
+    if (groupType === 'partially_open' || groupType === 'all') {
+      const isAll = groupType === 'all';
+      const headingLabel =
+        floorLabel ||
+        (isAll
+          ? this._config.heading_all || localize('covers.all')
+          : this._config.heading_partial || localize('covers.partially_open'));
+      const headingIcon = isAll ? this._config.icon_all : this._config.icon_partial;
       return {
         type: 'heading',
         heading: `${headingLabel} (${covers.length})`,
-        icon: floorIcon || this._config.icon_partial || 'mdi:blinds-horizontal',
+        icon: floorIcon || headingIcon || 'mdi:blinds-horizontal',
         badges: [
           {
             type: 'button',

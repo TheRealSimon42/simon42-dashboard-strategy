@@ -195,6 +195,7 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       areas_options: config.areas_options || {},
       ...(config.hide_unavailable_entities === true ? { hide_unavailable_entities: true } : {}),
       ...hiddenAreasConfig,
+      ...(config.covers_closed_position !== undefined ? { closed_position: config.covers_closed_position } : {}),
     });
   }
 
