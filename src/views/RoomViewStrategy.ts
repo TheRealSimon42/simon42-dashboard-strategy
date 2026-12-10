@@ -829,7 +829,9 @@ class Simon42ViewRoomStrategy extends HTMLElement {
             heading_label: localize('room.lighting'),
             heading_icon: 'mdi:lightbulb',
             area,
-            default_expanded: true,
+            // Room views start nested groups open; the opt-in starts them
+            // closed like the lights view does (#544)
+            default_expanded: dashboardConfig.nested_light_groups_collapsed_in_rooms !== true,
             nested_groups: dashboardConfig.nested_light_groups === true,
             sort_by: dashboardConfig.lights_sort_by,
           },

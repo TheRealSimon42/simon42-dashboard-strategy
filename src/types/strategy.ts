@@ -33,7 +33,13 @@ export type HeadingKey =
   | 'areas'
   | 'areas_other'
   | 'weather'
-  | 'energy';
+  | 'energy'
+  | 'plants'
+  | 'agenda'
+  | 'todos'
+  | 'persons'
+  | 'vacuums'
+  | 'maintenance';
 
 export const ALL_HEADING_KEYS: HeadingKey[] = [
   'overview',
@@ -44,6 +50,12 @@ export const ALL_HEADING_KEYS: HeadingKey[] = [
   'areas_other',
   'weather',
   'energy',
+  'plants',
+  'agenda',
+  'todos',
+  'persons',
+  'vacuums',
+  'maintenance',
 ];
 
 // -- Stack Ordering (per-area room view) ------------------------------
@@ -135,6 +147,7 @@ export interface Simon42StrategyConfig {
   // group_covers_by_floors is also on). Gives bare cover names ("Window") their
   // area context like the security view (#406)
   show_clock_card?: boolean; // default: true
+  clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true
   show_light_view?: boolean; // default: false — keep the /lights view
   // available even when show_light_summary is off (#391, battery pattern)
@@ -144,6 +157,9 @@ export interface Simon42StrategyConfig {
   // group_lights_by_floors is also on). Gives bare light names their area
   // context like the security view (#406)
   nested_light_groups?: boolean; // default: false
+  nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
+  // nested light groups collapsed in room views too (the lights view already
+  // starts them collapsed). Only matters with nested_light_groups (#544)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
@@ -326,6 +342,7 @@ export interface Simon42StrategyConfig {
   summaries_columns?: 2 | 4; // default: 2
   hidden_section_headings?: HeadingKey[]; // default: []
   dense_section_placement?: boolean; // default: false — fill grid gaps in all generated sections views
+  overview_max_columns?: number; // default: 3 — max section columns of the overview (1..10)
 
   // Favorites display
   favorites_show_state?: boolean; // default: false

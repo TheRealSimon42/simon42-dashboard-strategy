@@ -150,20 +150,29 @@ const SECTION_BUILDER_IMPL: Record<SectionKey, SectionBuilder> = {
       config.show_energy_distribution_card !== false,
       hiddenHeadings.has('energy')
     ),
-  plants: ({ hass, config }) => createPlantsSection(hass, config.show_plants_section === true),
-  agenda: ({ hass, config }) =>
-    createAgendaSection(hass, config.show_agenda_section === true, config.agenda_calendar_entities),
-  todos: ({ hass, config }) =>
+  plants: ({ hass, config, hiddenHeadings }) =>
+    createPlantsSection(hass, config.show_plants_section === true, hiddenHeadings.has('plants')),
+  agenda: ({ hass, config, hiddenHeadings }) =>
+    createAgendaSection(
+      hass,
+      config.show_agenda_section === true,
+      config.agenda_calendar_entities,
+      hiddenHeadings.has('agenda')
+    ),
+  todos: ({ hass, config, hiddenHeadings }) =>
     createTodosSection(
       hass,
       config.show_todos_section === true,
       config.todos_entities,
-      false,
+      hiddenHeadings.has('todos'),
       config.hide_completed_todos === true
     ),
-  persons: ({ hass, config }) => createPersonsSection(hass, config.show_persons_section === true),
-  vacuums: ({ hass, config }) => createVacuumsSection(hass, config.show_vacuums_section === true),
-  maintenance: ({ hass, config }) => createMaintenanceSection(hass, config.show_maintenance_section === true),
+  persons: ({ hass, config, hiddenHeadings }) =>
+    createPersonsSection(hass, config.show_persons_section === true, hiddenHeadings.has('persons')),
+  vacuums: ({ hass, config, hiddenHeadings }) =>
+    createVacuumsSection(hass, config.show_vacuums_section === true, hiddenHeadings.has('vacuums')),
+  maintenance: ({ hass, config, hiddenHeadings }) =>
+    createMaintenanceSection(hass, config.show_maintenance_section === true, hiddenHeadings.has('maintenance')),
 };
 
 // Map wrapper for dynamic key lookup (avoids obj[variable] access)

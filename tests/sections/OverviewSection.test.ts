@@ -458,3 +458,29 @@ describe('maintenance tile hide-when-ok (#426, opt-in)', () => {
     expect(standalone.at(0)?.visibility).toEqual([{ condition: 'user', users: ['admin'] }]);
   });
 });
+
+describe('createOverviewSection clock_size (#520)', () => {
+  function clockCard(config: Record<string, unknown>): Record<string, unknown> | undefined {
+    const hass = makeHass({});
+    Registry.initialize(hass, config);
+    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    return section?.cards?.find((card) => card.type === 'clock') as Record<string, unknown> | undefined;
+  }
+
+  it('keeps clock_size small without the key (existing dashboards unchanged)', () => {
+    expect(clockCard({})).toMatchObject({ type: 'clock', clock_size: 'small' });
+    expect(clockCard({ alarm_entity: 'alarm_control_panel.home' })).toMatchObject({ clock_size: 'small' });
+  });
+
+  it('uses the configured clock_size, with and without alarm panel', () => {
+    expect(clockCard({ clock_size: 'large' })).toMatchObject({ type: 'clock', clock_size: 'large' });
+    expect(clockCard({ clock_size: 'medium', alarm_entity: 'alarm_control_panel.home' })).toMatchObject({
+      type: 'clock',
+      clock_size: 'medium',
+    });
+  });
+
+  it('falls back to small for values the HA clock card does not know', () => {
+    expect(clockCard({ clock_size: 'huge' })).toMatchObject({ clock_size: 'small' });
+  });
+});
