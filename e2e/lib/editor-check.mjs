@@ -443,11 +443,83 @@ async function scenarioCustomBadgeOrder(session, settings, ws, problems) {
     problems.push(`overview shows the custom badges as [${shownAfter.join(', ')}], expected [${expected.join(', ')}]`);
 }
 
+/** Tab paths in the order the views order panel lists them (overview included). */
+async function viewOrderListOrder(editor) {
+  return editor
+    .locator('#views-order-list .section-order-item')
+    .evaluateAll((rows) => rows.map((row) => row.dataset.viewKey));
+}
+
+const VIEWS_DRAG_DISTANCE = 4;
+
+/**
+ * e) Tab order by drag & drop (views_order): a tab is dragged in front of the first movable one. The editor
+ * list, the stored views_order and the tabs of the dashboard follow; the overview stays the first tab.
+ */
+async function scenarioViewsOrder(session, settings, ws, problems) {
+  if (pick(await storedStrategy(ws, settings), ['views_order']) !== undefined)
+    throw new Error('precondition: views_order is already in the stored config');
+
+  const shownBefore = await readyViewPaths(session, settings);
+  const editor = await openEditor(session);
+  await showOnlyPanel(editor, 'mdi:tab');
+  const rows = editor.locator('#views-order-list .section-order-item');
+  await rows.first().waitFor();
+  const before = await viewOrderListOrder(editor);
+  if (!sameList(before, shownBefore))
+    problems.push(`editor lists the tabs as [${before.join(', ')}], the dashboard shows [${shownBefore.join(', ')}]`);
+  if (before.at(0) !== 'home') throw new Error(`precondition: overview is not listed first: [${before.join(', ')}]`);
+
+  // A few rows apart, so handle and drop target fit into the dialog together.
+  const dragged = before.at(Math.min(VIEWS_DRAG_DISTANCE + 1, before.length - 1));
+  const target = before.at(1);
+  const expected = ['home', dragged, ...before.slice(1).filter((key) => key !== dragged)];
+  await dragOnto(
+    session,
+    editor.locator(`#views-order-list .section-order-item[data-view-key="${dragged}"] .drag-handle`),
+    editor.locator(`#views-order-list .section-order-item[data-view-key="${target}"] .section-label`),
+    `tab "${dragged}" onto "${target}"`
+  );
+  let listed = before;
+  try {
+    await waitFor(
+      'the editor list to show the dragged tab behind the overview',
+      async () => {
+        listed = await viewOrderListOrder(editor);
+        return sameList(listed, expected);
+      },
+      { timeoutMs: DRAG_RESULT_TIMEOUT_MS, intervalMs: 100 }
+    );
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Timed out')) throw error;
+    problems.push(`after the drag the editor list shows [${listed.join(', ')}], expected [${expected.join(', ')}]`);
+    await closeEditor(session);
+    return;
+  }
+  await saveEditor(session);
+  const stored = await waitForStoredStrategy(ws, settings, 'views_order in the stored config', (strategy) =>
+    Array.isArray(pick(strategy, ['views_order']))
+  );
+  const storedOrder = pick(stored, ['views_order']);
+  if (!sameList(storedOrder, expected.slice(1)))
+    problems.push(`stored views_order [${storedOrder.join(', ')}], expected [${expected.slice(1).join(', ')}]`);
+  const shownAfter = await readyViewPaths(session, settings);
+  if (!sameList(shownAfter, expected))
+    problems.push(`dashboard shows the tabs as [${shownAfter.join(', ')}], expected [${expected.join(', ')}]`);
+}
+
+/** View paths of the dashboard in tab order, as Home Assistant got them from generate(). */
+async function readyViewPaths(session, settings) {
+  const outcome = await readyView(session, settings, 'home');
+  return outcome.probe.views.map((view) => view.path);
+}
+
 const SCENARIOS = [
   { name: 'a) open editor', run: scenarioOpenEditor },
   { name: 'b) change options, save, reload', run: scenarioChangeOptions },
   { name: 'c) area order + new area (#531)', run: scenarioAreaOrder },
   { name: 'd) custom badge order (#457)', run: scenarioCustomBadgeOrder },
+  { name: 'e) tab order (views_order)', run: scenarioViewsOrder },
 ];
 
 /** Runs the editor scenarios in order. Once the editor cannot be opened, the later ones are skipped. */

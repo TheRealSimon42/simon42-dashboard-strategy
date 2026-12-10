@@ -95,3 +95,20 @@ describe('isCoverRelevantForGroup: indeterminate state (#439 / #454)', () => {
     expect(isCoverRelevantForGroup('unavailable', undefined, 'closed', false)).toBe(false);
   });
 });
+
+describe('isCoverRelevantForGroup: combined group (#444)', () => {
+  it('lists every operational state in the combined group, whatever the partial mode', () => {
+    for (const showPartiallyOpen of [false, true]) {
+      expect(isCoverRelevantForGroup('open', 100, 'all', showPartiallyOpen)).toBe(true);
+      expect(isCoverRelevantForGroup('open', 50, 'all', showPartiallyOpen)).toBe(true);
+      expect(isCoverRelevantForGroup('opening', 0, 'all', showPartiallyOpen)).toBe(true);
+      expect(isCoverRelevantForGroup('closing', 100, 'all', showPartiallyOpen)).toBe(true);
+      expect(isCoverRelevantForGroup('closed', 0, 'all', showPartiallyOpen)).toBe(true);
+      expect(isCoverRelevantForGroup('unknown', undefined, 'all', showPartiallyOpen)).toBe(true);
+    }
+  });
+
+  it('never lists an unavailable cover in the combined group', () => {
+    expect(isCoverRelevantForGroup('unavailable', undefined, 'all', false)).toBe(false);
+  });
+});

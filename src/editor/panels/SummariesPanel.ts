@@ -185,6 +185,14 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
           (checked) => host._toggleChanged('group_covers_by_areas', checked, false)
         )}
         <div class="description">${localize('editor.group_covers_by_areas_desc')}</div>
+
+        ${host._renderCheckbox(
+          'group-covers-by-state',
+          localize('editor.group_covers_by_state'),
+          host._config.group_covers_by_state !== false,
+          (checked) => host._toggleChanged('group_covers_by_state', checked, true)
+        )}
+        <div class="description">${localize('editor.group_covers_by_state_desc')}</div>
       </div>
 
       ${host._renderCheckbox(

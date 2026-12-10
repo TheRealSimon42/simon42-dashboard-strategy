@@ -5,7 +5,9 @@
 // boundaries so their stop control remains reachable.
 // ====================================================================
 
-export type CoverGroupType = 'open' | 'closed' | 'partially_open';
+// 'all' is the combined group of group_covers_by_state: false (#444) — one
+// list per category, whatever the state.
+export type CoverGroupType = 'open' | 'closed' | 'partially_open' | 'all';
 
 // Cover states the grouping can bucket on directly. Anything else that is
 // not "unavailable" (chiefly "unknown", from feedback-less covers such as
@@ -23,6 +25,8 @@ export function isCoverRelevantForGroup(
   groupType: CoverGroupType,
   showPartiallyOpen: boolean
 ): boolean {
+  if (groupType === 'all') return state !== 'unavailable';
+
   const hasPosition = typeof position === 'number';
   const isMoving = state === 'opening' || state === 'closing';
 
