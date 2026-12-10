@@ -12,6 +12,7 @@ import { HaSocket, onboard, waitFor, waitForOnboarding } from './lib/ha-api.mjs'
 import { seedHomeAssistant } from './lib/fixtures.mjs';
 import { checkAllViews, closeBrowser, openBrowser, sessionProblems } from './lib/browser-check.mjs';
 import { checkEditor } from './lib/editor-check.mjs';
+import { checkFixtures } from './lib/fixture-check.mjs';
 
 const settings = loadSettings(process.env);
 const startedAt = Date.now();
@@ -78,14 +79,20 @@ async function waitForStrategyFiles() {
   }
 }
 
-/** Views first (they need the seeded config unchanged), then the editor scenarios, which change it. */
+/**
+ * Views first (they need the seeded config unchanged), then the fixture checks (they restore the config after each
+ * check), then the editor scenarios, which change it.
+ */
 async function runBrowser(ws, tokens) {
   log('opening views in the browser');
   const session = await openBrowser(settings, tokens);
   try {
     const views = await checkAllViews(session, settings);
+    let fixtures = [];
     let editor = [];
     if (!views.fatal) {
+      log('fixture checks');
+      fixtures = await checkFixtures(session, settings, ws);
       log('editor scenarios');
       editor = await checkEditor(session, settings, ws);
     }
@@ -93,6 +100,7 @@ async function runBrowser(ws, tokens) {
     return {
       ...views,
       fatal,
+      fixtures,
       editor,
       strategyVersion: session.strategyVersion,
       strategyIssues: session.strategyIssues,
@@ -141,6 +149,13 @@ async function main() {
     );
     for (const problem of view.problems) console.log(`         - ${problem}`);
   }
+  if (report.fixtures.length > 0) {
+    console.log('Fixture checks:');
+    for (const check of report.fixtures) {
+      console.log(`  ${check.problems.length === 0 ? 'ok  ' : 'FAIL'} ${check.name}`);
+      for (const problem of check.problems) console.log(`         - ${problem}`);
+    }
+  }
   if (report.editor.length > 0) {
     console.log('Editor scenarios:');
     for (const scenario of report.editor) {
@@ -172,17 +187,22 @@ async function main() {
 
   const failedViews = report.results.filter((view) => view.problems.length > 0);
   if (report.fatal) console.log(`\nFATAL: ${report.fatal}`);
+  const failedFixtures = report.fixtures.filter((check) => check.problems.length > 0);
   const failedEditor = report.editor.filter((scenario) => scenario.problems.length > 0);
   const failed =
-    Boolean(report.fatal) || failedViews.length > 0 || failedEditor.length > 0 || report.strategyIssues.length > 0;
+    Boolean(report.fatal) ||
+    failedViews.length > 0 ||
+    failedFixtures.length > 0 ||
+    failedEditor.length > 0 ||
+    report.strategyIssues.length > 0;
   if (failed) {
     console.log(
-      `\nE2E FAILED (layout=${settings.layout}, browser=${settings.browser}): ${failedViews.length} view(s) and ${failedEditor.length} editor scenario(s) with problems, ${report.strategyIssues.length} strategy issue(s).`
+      `\nE2E FAILED (layout=${settings.layout}, browser=${settings.browser}): ${failedViews.length} view(s), ${failedFixtures.length} fixture check(s) and ${failedEditor.length} editor scenario(s) with problems, ${report.strategyIssues.length} strategy issue(s).`
     );
     return 1;
   }
   console.log(
-    `\nE2E PASSED (layout=${settings.layout}, browser=${settings.browser}): ${report.results.length} views and ${report.editor.length} editor scenarios clean.`
+    `\nE2E PASSED (layout=${settings.layout}, browser=${settings.browser}): ${report.results.length} views, ${report.fixtures.length} fixture checks and ${report.editor.length} editor scenarios clean.`
   );
   return 0;
 }
