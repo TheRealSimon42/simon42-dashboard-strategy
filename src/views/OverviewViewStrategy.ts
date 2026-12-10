@@ -12,6 +12,9 @@ import { DEFAULT_SECTIONS_ORDER } from '../types/strategy';
 import { SECTION_META_BY_KEY, isSectionHiddenByConfig } from '../sections/section-registry';
 import { localize } from '../utils/localize';
 import { validateCustomSections, buildCustomSectionBlocks } from '../sections/CustomSections';
+// Registers custom:simon42-stacked-section (emitted by buildCustomSectionBlocks).
+// Loaded with this chunk, not from the entry, so the entry file stays small.
+import '../sections/StackedSection';
 import type {
   LovelaceViewConfig,
   LovelaceSectionConfig,
