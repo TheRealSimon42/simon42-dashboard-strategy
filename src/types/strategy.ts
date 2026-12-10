@@ -74,6 +74,7 @@ export type StackKey =
   | 'scenes'
   | 'vacuums'
   | 'switches'
+  | 'buttons'
   | 'misc'
   | 'automations'
   | 'scripts'
@@ -93,6 +94,7 @@ export const DEFAULT_STACKS_ORDER: StackKey[] = [
   'scenes',
   'vacuums',
   'switches',
+  'buttons',
   'misc',
   'automations',
   'scripts',
@@ -157,6 +159,9 @@ export interface Simon42StrategyConfig {
   group_covers_by_state?: boolean; // default: true — false lists every cover of a
   // category (covers, awnings, windows) in one combined group card instead of
   // open / partially open / closed (#444); floor and area grouping still apply
+  nested_cover_groups?: boolean; // default: false — covers view only: cover
+  // groups (entity_id / group_entities attribute) as expandable blocks with
+  // their members nested inside, like nested_light_groups (#536)
   show_clock_card?: boolean; // default: true
   clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true
@@ -171,6 +176,11 @@ export interface Simon42StrategyConfig {
   nested_light_groups_collapsed_in_rooms?: boolean; // default: false — start
   // nested light groups collapsed in room views too (the lights view already
   // starts them collapsed). Only matters with nested_light_groups (#544)
+  light_group_scene_chips_in_rooms?: boolean; // default: false (opt-in, #503 —
+  // a light group's scenes as chips directly underneath it, in room views
+  // only. Works with and without nested_light_groups. Only groups that can
+  // render colour temperature get them; a dimmable-only group would show
+  // every scene identically, so it gets none)
   lights_sort_by?: 'last_changed' | 'name'; // default: 'last_changed' —
   // 'name' sorts lights alphabetically by friendly name (#168, from PR #250)
   show_security_summary?: boolean; // default: true
@@ -227,6 +237,10 @@ export interface Simon42StrategyConfig {
   // style: one stacked section per floor with per-area subtitle headings
   // (tap → room view) and the activity log pinned as right-hand sidebar.
   // Off = classic category layout with the activity log as a section
+  security_open_first?: boolean; // default: false — only with
+  // group_security_by_areas: a leading "open / active" section lists the
+  // currently open/unlocked/triggered entities per area, the area blocks
+  // below keep the rest. Reactive via HA visibility conditions (#427)
   hide_hidden_areas_in_security?: boolean; // default: false — by default the
   // security view shows ALL security entities and cameras, including those in
   // areas hidden via areas_display.hidden (#410: hiding an area card must not
@@ -274,12 +288,16 @@ export interface Simon42StrategyConfig {
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
   switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
+  show_buttons_in_rooms?: boolean; // default: false (button/input_button entities as own "Buttons" block in room views, tap presses, #535)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
   show_energy_in_rooms?: boolean; // default: false (opt-in — power/energy/water/gas sensors as own room block)
   show_cameras_in_rooms?: boolean; // default: true
   show_cover_controls_in_rooms?: boolean; // default: true (opt-out — batch open/stop/close badges on room cover headings, #413; window/door/gate/garage sections never get them)
+  show_scenes_section_in_rooms?: boolean; // default: true (opt-out — the room's
+  // flat "Scenes" tile block. Turn it off when light_group_scene_chips_in_rooms
+  // already puts every scene next to the light group it belongs to, #503)
   camera_live_toggle?: boolean; // default: false — wrapper card with play/stop button instead of the classic picture cards
   show_window_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide window contact badges)
   show_door_contacts_in_rooms?: boolean; // default: true (opt-out — set false to hide door contact badges)
@@ -302,6 +320,12 @@ export interface Simon42StrategyConfig {
    * views with their own background (custom view YAML) win.
    */
   background?: LovelaceViewBackgroundConfig;
+  /**
+   * #562: the area picture (HA area settings) as background of its room
+   * view, with the options of `background` above. Default false. Areas
+   * without a picture keep the global background.
+   */
+  area_picture_background_in_rooms?: boolean;
   /**
    * Per-section conditional visibility. Keyed by SectionKey. When set, the
    * section is only rendered when hass.states[entity].state === state.
@@ -606,6 +630,8 @@ export interface RoomEntities {
   /** water_heater domain — boilers, heat pumps */
   water_heater: string[];
   switches: string[];
+  /** button + input_button domains — only filled with show_buttons_in_rooms (#535) */
+  buttons: string[];
   locks: string[];
   automations: string[];
   scripts: string[];

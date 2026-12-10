@@ -193,6 +193,14 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
           (checked) => host._toggleChanged('group_covers_by_state', checked, true)
         )}
         <div class="description">${localize('editor.group_covers_by_state_desc')}</div>
+
+        ${host._renderCheckbox(
+          'nested-cover-groups',
+          localize('editor.nested_cover_groups'),
+          host._config.nested_cover_groups === true,
+          (checked) => host._toggleChanged('nested_cover_groups', checked, false)
+        )}
+        <div class="description">${localize('editor.nested_cover_groups_desc')}</div>
       </div>
 
       ${host._renderCheckbox(
@@ -234,6 +242,22 @@ export function renderSummariesSection(host: StrategyEditorHost): TemplateResult
           (checked) => host._toggleChanged('group_security_by_areas', checked, false)
         )}
         <div class="description">${localize('editor.group_security_by_areas_desc')}</div>
+
+        ${
+          host._config.group_security_by_areas === true
+            ? html`
+          <div style="margin-left: 26px;">
+            ${host._renderCheckbox(
+              'security-open-first',
+              localize('editor.security_open_first'),
+              host._config.security_open_first === true,
+              (checked) => host._toggleChanged('security_open_first', checked, false)
+            )}
+            <div class="description">${localize('editor.security_open_first_desc')}</div>
+          </div>
+        `
+            : nothing
+        }
 
         ${host._renderCheckbox(
           'hide-hidden-areas-in-security',

@@ -70,6 +70,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   const showVacuumsSectionInRooms = host._config.show_vacuums_section_in_rooms === true;
   const showSwitchesSectionInRooms = host._config.show_switches_section_in_rooms === true;
   const switchesReadOnlyInRooms = host._config.switches_read_only_in_rooms === true;
+  const showButtonsInRooms = host._config.show_buttons_in_rooms === true;
   const showAutomationsInRooms = host._config.show_automations_in_rooms === true;
   const showScriptsInRooms = host._config.show_scripts_in_rooms === true;
   const showUpsInRooms = host._config.show_ups_in_rooms === true;
@@ -80,6 +81,8 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   const showGarageDoorContactsInRooms = host._config.show_garage_door_contacts_in_rooms === true;
   const showCamerasInRooms = host._config.show_cameras_in_rooms !== false;
   const showCoverControlsInRooms = host._config.show_cover_controls_in_rooms !== false;
+  const showScenesSectionInRooms = host._config.show_scenes_section_in_rooms !== false;
+  const lightGroupSceneChips = host._config.light_group_scene_chips_in_rooms === true;
   const useDefaultAreaSort = host._config.use_default_area_sort === true;
 
   const hassRef = host._hass;
@@ -148,6 +151,22 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
       <div class="description">${localize('editor.show_cover_controls_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
+        'light-group-scene-chips-in-rooms',
+        localize('editor.light_group_scene_chips_in_rooms'),
+        lightGroupSceneChips,
+        (checked) => host._toggleChanged('light_group_scene_chips_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.light_group_scene_chips_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
+        'show-scenes-section-in-rooms',
+        localize('editor.show_scenes_section_in_rooms'),
+        showScenesSectionInRooms,
+        (checked) => host._toggleChanged('show_scenes_section_in_rooms', checked, true)
+      )}
+      <div class="description">${localize('editor.show_scenes_section_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
         'show-vacuums-section-in-rooms',
         localize('editor.show_vacuums_section_in_rooms'),
         showVacuumsSectionInRooms,
@@ -170,6 +189,14 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
         (checked) => host._toggleChanged('switches_read_only_in_rooms', checked, false)
       )}
       <div class="description">${localize('editor.switches_read_only_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
+        'show-buttons-in-rooms',
+        localize('editor.show_buttons_in_rooms'),
+        showButtonsInRooms,
+        (checked) => host._toggleChanged('show_buttons_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.show_buttons_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
         'show-automations-in-rooms',
@@ -488,6 +515,7 @@ function renderAreaEntities(
     { key: 'vacuum', label: localize('editor.domain_vacuum'), icon: 'mdi:robot-vacuum' },
     { key: 'fan', label: localize('editor.domain_fan'), icon: 'mdi:fan' },
     { key: 'switches', label: localize('editor.domain_switches'), icon: 'mdi:light-switch' },
+    { key: 'buttons', label: localize('editor.domain_buttons'), icon: 'mdi:gesture-tap-button' },
     { key: 'locks', label: localize('editor.domain_locks'), icon: 'mdi:lock' },
     { key: 'cameras', label: localize('editor.domain_cameras'), icon: 'mdi:cctv' },
     { key: 'ups', label: localize('editor.domain_ups'), icon: 'mdi:power-plug-battery' },
@@ -501,6 +529,7 @@ function renderAreaEntities(
     ['cameras', host._config.show_cameras_in_rooms === false],
     ['ups', host._config.show_ups_in_rooms !== true],
     ['energy', host._config.show_energy_in_rooms !== true],
+    ['buttons', host._config.show_buttons_in_rooms !== true],
   ]);
 
   const hasEntities = domainGroups.some(
@@ -1441,6 +1470,7 @@ async function getAreaGroupedEntities(areaId: string, hass: HomeAssistant): Prom
     valve: [],
     water_heater: [],
     switches: [],
+    buttons: [],
     locks: [],
     automations: [],
     scripts: [],
@@ -1524,6 +1554,8 @@ async function getAreaGroupedEntities(areaId: string, hass: HomeAssistant): Prom
       roomEntities.water_heater.push(entity.entity_id);
     } else if (domain === 'switch') {
       roomEntities.switches.push(entity.entity_id);
+    } else if (domain === 'button' || domain === 'input_button') {
+      roomEntities.buttons.push(entity.entity_id);
     } else if (domain === 'lock') {
       roomEntities.locks.push(entity.entity_id);
     } else if (domain === 'automation') {

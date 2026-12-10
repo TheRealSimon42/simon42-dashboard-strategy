@@ -41,6 +41,9 @@ class Simon42ViewCoversStrategy extends HTMLElement {
     const groupByState = strategyConfig.group_covers_by_state !== false;
     const groupByFloors = strategyConfig.group_covers_by_floors === true;
     const groupByAreas = strategyConfig.group_covers_by_areas === true;
+    // Opt-in (#536): cover groups with their members nested inside — the key
+    // only appears when set, so existing dashboards get identical card configs
+    const nestedGroups = strategyConfig.nested_cover_groups === true;
     // Only with hide_hidden_areas_in_summaries (#428) — by default every
     // group card (covers, awnings, windows) lists all visible covers
     const hiddenAreas = summaryHiddenAreas(strategyConfig);
@@ -59,6 +62,7 @@ class Simon42ViewCoversStrategy extends HTMLElement {
       ...(hiddenAreas ? { hidden_areas: hiddenAreas } : {}),
       // #549 — the card exempts awnings and windows itself
       ...(closedPosition !== undefined ? { closed_position: closedPosition } : {}),
+      ...(nestedGroups ? { nested_groups: true } : {}),
     };
 
     const cards: LovelaceCardConfig[] = [];

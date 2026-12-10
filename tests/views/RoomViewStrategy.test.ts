@@ -160,3 +160,184 @@ describe('room switches — read only (#542)', () => {
     });
   });
 });
+
+// show_buttons_in_rooms (#535): button/input_button entities (e.g. the keys
+// of an IR remote) get their own "Buttons" block in room views. A tap on
+// the tile presses the button; config/diagnostic buttons (restart,
+// identify, …) stay out via entity_category. Off (default) the room view
+// is exactly as before.
+describe('room buttons (#535)', () => {
+  function buttonSpec(): HassFixtureSpec {
+    return {
+      areas: [AREA],
+      devices: [{ id: 'dev_ir', area_id: 'wohnzimmer', name: 'IR-Fernbedienung' }],
+      entities: [
+        {
+          entity_id: 'button.tv_power',
+          device_id: 'dev_ir',
+          state: 'unknown',
+          attributes: { friendly_name: 'IR-Fernbedienung TV an/aus' },
+        },
+        {
+          entity_id: 'input_button.gong',
+          area_id: 'wohnzimmer',
+          state: '2026-12-01T10:00:00+00:00',
+          attributes: { friendly_name: 'Gong' },
+        },
+        {
+          entity_id: 'button.ir_restart',
+          device_id: 'dev_ir',
+          entity_category: 'config',
+          state: 'unknown',
+          attributes: { friendly_name: 'IR-Fernbedienung Neustart', device_class: 'restart' },
+        },
+        { entity_id: 'switch.nas', area_id: 'wohnzimmer', state: 'on', attributes: { friendly_name: 'NAS' } },
+      ],
+    };
+  }
+
+  async function roomView(extraConfig: Record<string, unknown>): Promise<LovelaceViewConfig> {
+    const spec = buttonSpec();
+    const hass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(hass, extraConfig);
+    return RoomStrategy.generate({ area: AREA, dashboardConfig: extraConfig }, hass);
+  }
+
+  function allCards(view: LovelaceViewConfig): LovelaceCardConfig[] {
+    return (view.sections ?? []).flatMap((s) => s.cards ?? []);
+  }
+
+  it('option on → own block with press-on-tap tiles, config buttons stay out', async () => {
+    const view = await roomView({ show_buttons_in_rooms: true });
+    const section = (view.sections ?? []).find((s) =>
+      (s.cards ?? []).some((c) => c.type === 'heading' && c.icon === 'mdi:gesture-tap-button')
+    );
+    expect(section?.cards).toEqual([
+      { type: 'heading', heading: 'Buttons', heading_style: 'title', icon: 'mdi:gesture-tap-button' },
+      {
+        type: 'tile',
+        entity: 'button.tv_power',
+        name: 'IR-Fernbedienung TV an/aus',
+        vertical: false,
+        state_content: 'last_changed',
+        tap_action: {
+          action: 'perform-action',
+          perform_action: 'button.press',
+          target: { entity_id: 'button.tv_power' },
+        },
+        hold_action: { action: 'more-info' },
+      },
+      {
+        type: 'tile',
+        entity: 'input_button.gong',
+        name: 'Gong',
+        vertical: false,
+        state_content: 'last_changed',
+        tap_action: {
+          action: 'perform-action',
+          perform_action: 'input_button.press',
+          target: { entity_id: 'input_button.gong' },
+        },
+        hold_action: { action: 'more-info' },
+      },
+    ]);
+    expect(allCards(view).some((c) => c.entity === 'button.ir_restart')).toBe(false);
+  });
+
+  it('hidden via groups_options → button left out', async () => {
+    const view = await roomView({
+      show_buttons_in_rooms: true,
+      areas_options: { wohnzimmer: { groups_options: { buttons: { hidden: ['input_button.gong'] } } } },
+    });
+    const ids = allCards(view).map((c) => c.entity);
+    expect(ids).toContain('button.tv_power');
+    expect(ids).not.toContain('input_button.gong');
+  });
+
+  it.each([
+    ['option missing', {}],
+    ['option off', { show_buttons_in_rooms: false }],
+  ])('%s → no button tiles, view identical to the default', async (_label, config) => {
+    const view = await roomView(config);
+    expect(allCards(view).some((c) => typeof c.entity === 'string' && /button\./.test(c.entity))).toBe(false);
+    Registry.resetForTesting();
+    resetEntityNameCacheForTesting();
+    expect(view).toEqual(await roomView({}));
+  });
+});
+
+// light_group_scene_chips_in_rooms (#503): a light group's scenes as chips
+// on the group in room views (opt-in), and show_scenes_section_in_rooms
+// (opt-out) to drop the then duplicate flat scenes block. Without either key
+// the room view must be exactly what it was before: scenes block, and a
+// lights card config without any scene_chips key.
+describe('room scenes — chips on the light group (#503)', () => {
+  function sceneSpec(): HassFixtureSpec {
+    return {
+      areas: [AREA],
+      entities: [
+        {
+          entity_id: 'light.wohnzimmer',
+          area_id: 'wohnzimmer',
+          state: 'on',
+          attributes: { friendly_name: 'Wohnzimmer', supported_color_modes: ['color_temp'] },
+        },
+        {
+          entity_id: 'scene.wohnzimmer_entspannen',
+          area_id: 'wohnzimmer',
+          state: '2026-10-05T12:00:00+00:00',
+          attributes: { friendly_name: 'Wohnzimmer Entspannen', entity_id: ['light.wohnzimmer'] },
+        },
+      ],
+    };
+  }
+
+  async function roomCards(dashboardConfig: Record<string, unknown>): Promise<LovelaceCardConfig[]> {
+    const spec = sceneSpec();
+    const hass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(hass, dashboardConfig);
+    const view = await RoomStrategy.generate({ area: AREA, dashboardConfig }, hass);
+    return (view.sections ?? []).flatMap((s) => s.cards ?? []);
+  }
+
+  function lightsCard(cards: LovelaceCardConfig[]): LovelaceCardConfig | undefined {
+    for (const card of cards) {
+      if (card.type === 'custom:simon42-lights-group-card') return card;
+      const inner = (card.cards as LovelaceCardConfig[] | undefined)?.find(
+        (c) => c.type === 'custom:simon42-lights-group-card'
+      );
+      if (inner) return inner;
+    }
+    return undefined;
+  }
+
+  function sceneTiles(cards: LovelaceCardConfig[]): string[] {
+    return cards.filter((c) => c.type === 'tile' && String(c.entity).startsWith('scene.')).map((c) => String(c.entity));
+  }
+
+  it('without the options: scenes block stays, lights card has no scene_chips key', async () => {
+    const cards = await roomCards({});
+    expect(sceneTiles(cards)).toEqual(['scene.wohnzimmer_entspannen']);
+    const card = lightsCard(cards);
+    expect(card).toBeDefined();
+    expect(card && 'scene_chips' in card).toBe(false);
+  });
+
+  it('options set to their defaults generate the identical view', async () => {
+    const plain = await roomCards({});
+    const defaults = await roomCards({ light_group_scene_chips_in_rooms: false, show_scenes_section_in_rooms: true });
+    expect(JSON.stringify(defaults)).toBe(JSON.stringify(plain));
+  });
+
+  it('light_group_scene_chips_in_rooms hands the chips flag to the lights card and keeps the block', async () => {
+    const cards = await roomCards({ light_group_scene_chips_in_rooms: true });
+    expect(lightsCard(cards)?.scene_chips).toBe(true);
+    expect(sceneTiles(cards)).toEqual(['scene.wohnzimmer_entspannen']);
+  });
+
+  it('show_scenes_section_in_rooms: false drops the scenes block', async () => {
+    const cards = await roomCards({ light_group_scene_chips_in_rooms: true, show_scenes_section_in_rooms: false });
+    expect(sceneTiles(cards)).toEqual([]);
+    expect(lightsCard(cards)?.scene_chips).toBe(true);
+  });
+});
