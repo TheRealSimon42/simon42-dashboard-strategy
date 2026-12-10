@@ -183,6 +183,9 @@ export interface Simon42StrategyConfig {
   show_climate_summary?: boolean; // default: false
   show_climate_view?: boolean; // default: false — keep the /climate view
   // available even when show_climate_summary is off (#391, battery pattern)
+  group_climate_by_areas?: boolean; // default: false — group thermostats by
+  // area inside each status section (heating/cooling/idle/off): area
+  // sub-headings (tap → room view) plus a trailing "no area" bucket (#467)
   show_camera_view?: boolean; // default: false — opt-in CCTV view (/cameras):
   // one block per camera device with spotlight tile, Reolink PTZ pad,
   // recordings deep-link and optional LLM Vision event timelines
@@ -392,6 +395,7 @@ export interface GroupOptions {
   additional?: string[]; // Extra entities to include (used by badges group)
   names_visible?: string[]; // Override show_name to true (used by badges group)
   names_hidden?: string[]; // Override show_name to false (used by badges group)
+  selected?: string[]; // Auto-detected sensors explicitly ticked in the editor (badges group, #534)
   [key: string]: unknown;
 }
 
