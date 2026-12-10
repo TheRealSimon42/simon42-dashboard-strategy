@@ -263,6 +263,8 @@ strategy:
 
 **Design: Theme & Hintergrundbild** *(ab v1.4.0)* — Im Editor-Panel „Design" (ganz unten) lassen sich ein Theme und ein Hintergrundbild für das gesamte Dashboard festlegen. Beides wird über die nativen View-Eigenschaften `theme` und `background` auf alle generierten Views gestempelt — Custom Views mit eigenem Theme/Hintergrund im YAML behalten ihre Einstellung. Beim Hintergrundbild sind Deckkraft und „beim Scrollen fixiert" direkt im Editor einstellbar; Größe, Ausrichtung und Wiederholung folgen sinnvollen Defaults und bleiben über den YAML-Schlüssel `background` (HA-View-Schema) anpassbar.
 
+**Bereichsbild als Hintergrund der Raum-Ansicht** *(ab v1.6.0, opt-in)* — `area_picture_background_in_rooms: true` (Editor: Design → „Bereichsbild als Hintergrund der Raum-Ansicht“) zeigt in jeder Raum-Ansicht das Bild, das in Home Assistant unter Einstellungen → Bereiche beim Bereich hinterlegt ist, als Hintergrund. Die übrigen Einstellungen des globalen Hintergrunds (Deckkraft, fixiert, Größe, Ausrichtung) gelten mit, nur das Bild kommt vom Bereich; per YAML geht das auch ohne globales Bild, etwa `background: { opacity: 40 }` für dezente Raumbilder. Bereiche ohne Bild und alle anderen Ansichten bleiben wie bisher (globaler Hintergrund oder keiner). Standard aus.
+
 **Nicht verfügbare Entitäten ausblenden** *(ab v1.4.0)* — Mit `hide_unavailable_entities` (Toggle im Editor) verschwinden generierte Karten und Badges dynamisch, solange ihre Entität `unavailable` oder `unknown` ist — inklusive Sections, deren Karten komplett betroffen sind, und passend nachgeführter Zusammenfassungs-Zähler. Sobald die Entität zurückkommt, erscheint alles wieder von selbst. Eigene Inhalte (`custom_cards`, `custom_sections`, `custom_views`) bleiben unangetastet.
 
 **Kompakte Anordnung der Abschnitte** *(ab v1.4.0)* — `dense_section_placement` füllt Lücken im Raster aller generierten Ansichten auf (dichte Anordnung). Abschnitte können dadurch von der konfigurierten Reihenfolge abweichen — deshalb opt-in.
@@ -598,6 +600,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `hide_unavailable_entities` | boolean | `false` | v1.4.0 | Karten/Badges mit `unavailable`/`unknown` dynamisch ausblenden — gilt für alle generierten Ansichten, eigene Inhalte bleiben unberührt |
 | `theme` | string | — | v1.4.0 | Theme-Name, der auf alle Views gestempelt wird (native View-Eigenschaft `theme`) |
 | `background` | object | — | v1.4.0 | Hintergrundbild für alle Views im HA-View-Schema (`image`, `opacity`, `attachment`, `size`, `alignment`, `repeat`) |
+| `area_picture_background_in_rooms` | boolean | `false` | v1.6.0 | Bereichsbild (HA-Bereichs-Einstellungen) als Hintergrund der jeweiligen Raum-Ansicht; übernimmt die übrigen `background`-Optionen. Bereiche ohne Bild behalten den globalen Hintergrund |
 | `dense_section_placement` | boolean | `false` | v1.4.0 | Lücken im Raster aller generierten Ansichten auffüllen (Abschnitte können von der konfigurierten Reihenfolge abweichen) |
 | `overview_max_columns` | number (1–10) | `3` | v1.6.0 | Höchstzahl der Abschnitts-Spalten der Übersicht (`max_columns` der Übersichts-View) |
 

@@ -310,6 +310,12 @@ export interface Simon42StrategyConfig {
    */
   background?: LovelaceViewBackgroundConfig;
   /**
+   * #562: the area picture (HA area settings) as background of its room
+   * view, with the options of `background` above. Default false. Areas
+   * without a picture keep the global background.
+   */
+  area_picture_background_in_rooms?: boolean;
+  /**
    * Per-section conditional visibility. Keyed by SectionKey. When set, the
    * section is only rendered when hass.states[entity].state === state.
    * Example: { agenda: { entity: 'calendar.workday_sensor', state: 'on' } }

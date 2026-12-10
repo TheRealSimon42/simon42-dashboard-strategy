@@ -580,7 +580,9 @@
     "design_bg_image_label": "Background image",
     "design_bg_image_hint": "Pick an image via the media dialog or upload one directly. Alternatively via YAML: background.image also accepts a path/URL (e.g. /local/background.jpg); size/alignment via further background keys.",
     "design_bg_opacity_label": "Opacity",
-    "design_bg_fixed_label": "Fix background while scrolling"
+    "design_bg_fixed_label": "Fix background while scrolling",
+    "design_area_picture_bg_label": "Area picture as room view background",
+    "design_area_picture_bg_desc": "Shows the picture set in Home Assistant's area settings as the background of each room view. Opacity and fixing from above apply as well. Areas without a picture and all other views keep the background from above."
   },
   "custom_views": {
     "ref_error_title": "Referenced view could not be loaded",
