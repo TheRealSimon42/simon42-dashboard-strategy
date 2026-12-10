@@ -294,6 +294,8 @@
     "lights_sort_by_name_desc": "Sorts lights by name instead of last change — in the lights view, room views and nested groups.",
     "nested_light_groups": "Show nested light groups",
     "nested_light_groups_desc": "Shows light groups as expandable containers with their member lights underneath. Disabled by default to preserve the existing flat list behavior.",
+    "nested_light_groups_collapsed_in_rooms": "Start nested light groups collapsed in room views too",
+    "nested_light_groups_collapsed_in_rooms_desc": "Room views otherwise open light groups expanded. With this option they start collapsed there, like in the lights view. Expanding or collapsing is not saved; after a reload the start state applies again.",
     "show_covers_summary": "Show cover summary",
     "show_covers_view": "Always provide covers view",
     "show_covers_view_desc": "Generates the covers subview (/covers) even when the cover summary is hidden — e.g. for badges or links that deep-link to the page.",
