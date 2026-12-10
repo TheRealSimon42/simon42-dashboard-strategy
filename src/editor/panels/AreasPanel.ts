@@ -69,6 +69,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   const showLocksInRooms = host._config.show_locks_in_rooms === true;
   const showVacuumsSectionInRooms = host._config.show_vacuums_section_in_rooms === true;
   const showSwitchesSectionInRooms = host._config.show_switches_section_in_rooms === true;
+  const switchesReadOnlyInRooms = host._config.switches_read_only_in_rooms === true;
   const showAutomationsInRooms = host._config.show_automations_in_rooms === true;
   const showScriptsInRooms = host._config.show_scripts_in_rooms === true;
   const showUpsInRooms = host._config.show_ups_in_rooms === true;
@@ -161,6 +162,14 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
         (checked) => host._toggleChanged('show_switches_section_in_rooms', checked, false)
       )}
       <div class="description">${localize('editor.show_switches_section_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
+        'switches-read-only-in-rooms',
+        localize('editor.switches_read_only_in_rooms'),
+        switchesReadOnlyInRooms,
+        (checked) => host._toggleChanged('switches_read_only_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.switches_read_only_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
         'show-automations-in-rooms',

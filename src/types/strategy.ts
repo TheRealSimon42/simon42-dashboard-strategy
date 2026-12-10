@@ -262,6 +262,7 @@ export interface Simon42StrategyConfig {
   show_locks_in_rooms?: boolean; // default: false
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
+  switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
@@ -508,6 +509,11 @@ export interface CustomCard {
   /** Target section where this card appears (default: 'custom_cards').
    *  Accepts built-in SectionKeys AND user-defined custom_sections[].key. */
   target_section?: SectionOrderKey;
+  /** Placement inside a built-in target section (#514): 'top' puts the card
+   *  at the start of the section (overview: directly before the summaries),
+   *  'bottom' (default) appends it. Ignored for the custom_cards section and
+   *  for custom_sections. */
+  position?: 'top' | 'bottom';
   /** Raw YAML string entered by the user in the editor */
   yaml?: string;
   /** Parsed Lovelace card config (generated from yaml) */

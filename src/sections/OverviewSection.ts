@@ -32,6 +32,8 @@ export interface OverviewSectionParams {
   showSearchCard: boolean;
   config: Simon42StrategyConfig;
   hass: HomeAssistant;
+  /** Custom cards with position: top (#514), placed directly before the summaries */
+  topCards?: LovelaceCardConfig[];
 }
 
 /**
@@ -63,6 +65,7 @@ export function createHouseModeCards(config: Simon42StrategyConfig): LovelaceCar
 
 export function createOverviewSection(data: OverviewSectionParams): LovelaceSectionConfig | null {
   const { showSearchCard, config, hass } = data;
+  const topCards = data.topCards ?? [];
   const showClockCard = config.show_clock_card !== false;
   const hidden = new Set(config.hidden_section_headings || []);
 
@@ -141,6 +144,10 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
       });
     }
   }
+
+  // Custom cards with position: top (#514) — after clock/house mode/search,
+  // before the summaries block.
+  cards.push(...topCards);
 
   // Summaries columns (default: 2)
   const summariesColumns = config.summaries_columns || 2;
@@ -354,8 +361,10 @@ export function createOverviewSection(data: OverviewSectionParams): LovelaceSect
     }
   }
 
-  // If nothing is visible, skip the entire section
-  if (cards.length === 0) {
+  // If nothing built-in is visible, skip the entire section. Top cards alone
+  // don't count: the assembly then keeps a heading-only anchor section and
+  // places them there, like any other auto-hidden section (#429).
+  if (cards.length === topCards.length) {
     return null;
   }
 
