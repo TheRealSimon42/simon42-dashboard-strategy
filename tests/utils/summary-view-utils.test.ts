@@ -42,6 +42,12 @@ describe('isUtilityViewEnabled', () => {
     expect(isUtilityViewEnabled({ show_climate_summary: true }, 'climate')).toBe(true);
   });
 
+  it('enables the maintenance view for either entry point', () => {
+    expect(isUtilityViewEnabled({}, 'maintenance')).toBe(false);
+    expect(isUtilityViewEnabled({ show_maintenance_summary: true }, 'maintenance')).toBe(true);
+    expect(isUtilityViewEnabled({ show_unavailable_alert_badge: true }, 'maintenance')).toBe(true);
+  });
+
   it('treats an explicit false view flag as absent (summary still wins)', () => {
     expect(isUtilityViewEnabled({ show_light_view: false }, 'lights')).toBe(true);
     expect(isUtilityViewEnabled({ show_light_summary: false, show_light_view: false }, 'lights')).toBe(false);
