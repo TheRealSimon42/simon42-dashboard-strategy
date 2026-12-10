@@ -689,6 +689,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `lights_sort_by` | `last_changed` \| `name` | `last_changed` | v1.4.0 | Lichter alphabetisch statt nach letzter Änderung sortieren |
 | `group_covers_by_floors` | boolean | `false` | v1.4.0 | Rollos nach Etagen gruppieren |
 | `group_covers_by_areas` | boolean | `false` | v1.4.0 | Rollos nach Bereichen gruppieren |
+| `group_covers_by_state` | boolean | `true` | v1.6.0 | Rollos nach offen/geschlossen (und teiloffen) gruppieren. `false` zeigt alle Rollos einer Art (Rollos, Markisen, Fenster) in einer gemeinsamen Liste mit Sammel-Buttons zum Öffnen und Schließen; Etagen- und Bereichsgruppierung bleiben, `show_partially_open_covers` wirkt dann nicht |
 | `view_visible_users` | object | `{}` | v1.4.0 | Views (Tab + Übersichts-Einstiege) nur für bestimmte HA-Benutzer anzeigen (siehe oben) |
 | `section_visible_users` | object | `{}` | v1.4.0 | Übersichts-Sections nur für bestimmte HA-Benutzer anzeigen (siehe oben) |
 

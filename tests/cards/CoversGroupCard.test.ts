@@ -151,3 +151,42 @@ describe('tile names with user-given entity names (#540)', () => {
     expect(setConfig.mock.calls[0][0]).toMatchObject({ entity: 'cover.rollo', name: 'Terrasse' });
   });
 });
+
+describe('combined group heading (group_covers_by_state: false, #444)', () => {
+  it('shows the category label with count and both batch actions', () => {
+    const card = makeCard(hass, { group_type: 'all', group_by_areas: false });
+    const heading = card._buildHeadingConfig(['cover.wohnzimmer', 'cover.flur'], {});
+    expect(heading.heading).toBe('Blinds & Covers (2)');
+    const badges = heading.badges as Array<{ tap_action: { perform_action: string; target: unknown } }>;
+    expect(badges.map((b) => b.tap_action.perform_action)).toEqual(['cover.open_cover', 'cover.close_cover']);
+    for (const badge of badges) {
+      expect(badge.tap_action.target).toEqual({ entity_id: ['cover.wohnzimmer', 'cover.flur'] });
+    }
+  });
+
+  it('uses heading_all and icon_all of a specialised category', () => {
+    const card = makeCard(hass, {
+      group_type: 'all',
+      group_by_areas: false,
+      heading_all: 'Markisen',
+      icon_all: 'mdi:storefront-outline',
+    });
+    const heading = card._buildHeadingConfig(['cover.wohnzimmer'], {});
+    expect(heading.heading).toBe('Markisen (1)');
+    expect(heading.icon).toBe('mdi:storefront-outline');
+  });
+
+  it('lists open and closed covers together', () => {
+    const spec = coversSpec();
+    spec.entities?.push({ entity_id: 'cover.bad', area_id: 'wohnzimmer', state: 'closed', attributes: { device_class: 'shutter' } });
+    Registry.resetForTesting();
+    const mixed = makeHass(spec);
+    Registry.initialize(mixed, DASHBOARD_CONFIG);
+    const card = makeCard(mixed, { group_type: 'all', group_by_areas: false }) as CoversCardInternals & {
+      willUpdate(changed: Map<string, unknown>): void;
+      _getRelevantCovers(): string[];
+    };
+    card.willUpdate(new Map([['hass', undefined]]));
+    expect(card._getRelevantCovers().sort()).toEqual(['cover.bad', 'cover.flur', 'cover.kammer', 'cover.wohnzimmer']);
+  });
+});

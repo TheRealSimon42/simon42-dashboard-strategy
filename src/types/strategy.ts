@@ -146,6 +146,9 @@ export interface Simon42StrategyConfig {
   // inside the covers group card (area headings nest under floor headings when
   // group_covers_by_floors is also on). Gives bare cover names ("Window") their
   // area context like the security view (#406)
+  group_covers_by_state?: boolean; // default: true — false lists every cover of a
+  // category (covers, awnings, windows) in one combined group card instead of
+  // open / partially open / closed (#444); floor and area grouping still apply
   show_clock_card?: boolean; // default: true
   clock_size?: 'small' | 'medium' | 'large'; // default: 'small' — size of the overview clock card
   show_light_summary?: boolean; // default: true

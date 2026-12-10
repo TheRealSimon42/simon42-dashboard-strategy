@@ -2,15 +2,43 @@
 // VIEW STRATEGY — COVERS (reactive group cards)
 // ====================================================================
 
-import type { LovelaceViewConfig } from '../types/lovelace';
+import type { LovelaceCardConfig, LovelaceViewConfig } from '../types/lovelace';
 import { localize } from '../utils/localize';
 import { densePlacement } from '../utils/view-builder';
 import { summaryHiddenAreas } from '../utils/area-utils';
+
+/**
+ * Group cards of one cover category (covers, awnings or windows): open,
+ * optionally partially open, and closed — or one combined card when state
+ * grouping is off (#444), where the partial split has no meaning.
+ * `tail` keys go last so the default card configs keep their key order.
+ */
+function pushCategoryCards(
+  cards: LovelaceCardConfig[],
+  category: Record<string, unknown>,
+  tail: Record<string, unknown>,
+  groupByState: boolean,
+  showPartiallyOpen: boolean
+): void {
+  const type = 'custom:simon42-covers-group-card';
+  if (!groupByState) {
+    cards.push({ type, ...category, group_type: 'all', ...tail });
+    return;
+  }
+  cards.push({ type, ...category, group_type: 'open', show_partially_open: showPartiallyOpen, ...tail });
+  if (showPartiallyOpen) {
+    cards.push({ type, ...category, group_type: 'partially_open', show_partially_open: true, ...tail });
+  }
+  cards.push({ type, ...category, group_type: 'closed', show_partially_open: showPartiallyOpen, ...tail });
+}
 
 class Simon42ViewCoversStrategy extends HTMLElement {
   static async generate(config: any, _hass: any): Promise<LovelaceViewConfig> {
     const strategyConfig = config.config || {};
     const showPartiallyOpen = strategyConfig.show_partially_open_covers === true;
+    // Opt-out (#444): false lists every cover of a category in one group
+    // instead of splitting open / partially open / closed
+    const groupByState = strategyConfig.group_covers_by_state !== false;
     const groupByFloors = strategyConfig.group_covers_by_floors === true;
     const groupByAreas = strategyConfig.group_covers_by_areas === true;
     // Only with hide_hidden_areas_in_summaries (#428) — by default every
@@ -30,37 +58,16 @@ class Simon42ViewCoversStrategy extends HTMLElement {
       ...(hiddenAreas ? { hidden_areas: hiddenAreas } : {}),
     };
 
-    // Rollos & Vorhänge
-    const cards: any[] = [
-      {
-        type: 'custom:simon42-covers-group-card',
-        ...baseConfig,
-        device_classes: coverClasses,
-        group_type: 'open',
-        show_partially_open: showPartiallyOpen,
-        group_by_floors: groupByFloors,
-      },
-    ];
+    const cards: LovelaceCardConfig[] = [];
 
-    if (showPartiallyOpen) {
-      cards.push({
-        type: 'custom:simon42-covers-group-card',
-        ...baseConfig,
-        device_classes: coverClasses,
-        group_type: 'partially_open',
-        show_partially_open: true,
-        group_by_floors: groupByFloors,
-      });
-    }
-
-    cards.push({
-      type: 'custom:simon42-covers-group-card',
-      ...baseConfig,
-      device_classes: coverClasses,
-      group_type: 'closed',
-      show_partially_open: showPartiallyOpen,
-      group_by_floors: groupByFloors,
-    });
+    // Rollos & Vorhänge — floor grouping applies to this main group only
+    pushCategoryCards(
+      cards,
+      { ...baseConfig, device_classes: coverClasses },
+      { group_by_floors: groupByFloors },
+      groupByState,
+      showPartiallyOpen
+    );
 
     // Markisen (separate group with own headings/batch actions)
     if (hasAwnings) {
@@ -78,29 +85,15 @@ class Simon42ViewCoversStrategy extends HTMLElement {
         icon_closed: strategyConfig.awning_icon_closed || 'mdi:storefront',
         icon_partial: strategyConfig.awning_icon_partial || 'mdi:storefront-outline',
       };
-
-      cards.push({
-        type: 'custom:simon42-covers-group-card',
-        ...awningConfig,
-        group_type: 'open',
-        show_partially_open: showPartiallyOpen,
-      });
-
-      if (showPartiallyOpen) {
-        cards.push({
-          type: 'custom:simon42-covers-group-card',
-          ...awningConfig,
-          group_type: 'partially_open',
-          show_partially_open: true,
-        });
-      }
-
-      cards.push({
-        type: 'custom:simon42-covers-group-card',
-        ...awningConfig,
-        group_type: 'closed',
-        show_partially_open: showPartiallyOpen,
-      });
+      pushCategoryCards(
+        cards,
+        groupByState
+          ? awningConfig
+          : { ...awningConfig, heading_all: localize('covers.awnings_all'), icon_all: awningConfig.icon_open },
+        {},
+        groupByState,
+        showPartiallyOpen
+      );
     }
 
     // Fenster (separate group — windows are not shading)
@@ -114,29 +107,13 @@ class Simon42ViewCoversStrategy extends HTMLElement {
         batch_open_text: localize('covers.windows_open_all'),
         batch_close_text: localize('covers.windows_close_all'),
       };
-
-      cards.push({
-        type: 'custom:simon42-covers-group-card',
-        ...windowConfig,
-        group_type: 'open',
-        show_partially_open: showPartiallyOpen,
-      });
-
-      if (showPartiallyOpen) {
-        cards.push({
-          type: 'custom:simon42-covers-group-card',
-          ...windowConfig,
-          group_type: 'partially_open',
-          show_partially_open: true,
-        });
-      }
-
-      cards.push({
-        type: 'custom:simon42-covers-group-card',
-        ...windowConfig,
-        group_type: 'closed',
-        show_partially_open: showPartiallyOpen,
-      });
+      pushCategoryCards(
+        cards,
+        groupByState ? windowConfig : { ...windowConfig, heading_all: localize('covers.windows_all') },
+        {},
+        groupByState,
+        showPartiallyOpen
+      );
     }
 
     return {
