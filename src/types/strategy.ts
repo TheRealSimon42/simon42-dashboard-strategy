@@ -74,6 +74,7 @@ export type StackKey =
   | 'scenes'
   | 'vacuums'
   | 'switches'
+  | 'buttons'
   | 'misc'
   | 'automations'
   | 'scripts'
@@ -93,6 +94,7 @@ export const DEFAULT_STACKS_ORDER: StackKey[] = [
   'scenes',
   'vacuums',
   'switches',
+  'buttons',
   'misc',
   'automations',
   'scripts',
@@ -268,6 +270,7 @@ export interface Simon42StrategyConfig {
   show_vacuums_section_in_rooms?: boolean; // default: false (vacuums & mowers stay under Misc, like HA's areas strategy)
   show_switches_section_in_rooms?: boolean; // default: false (switches & plugs stay under Misc; opt-in combined section, #376)
   switches_read_only_in_rooms?: boolean; // default: false (switch/plug tiles in room views show state only — no tap/icon/hold action, #542)
+  show_buttons_in_rooms?: boolean; // default: false (button/input_button entities as own "Buttons" block in room views, tap presses, #535)
   show_automations_in_rooms?: boolean; // default: false
   show_scripts_in_rooms?: boolean; // default: false
   show_ups_in_rooms?: boolean; // default: false (opt-in, #310 section convention)
@@ -597,6 +600,8 @@ export interface RoomEntities {
   /** water_heater domain — boilers, heat pumps */
   water_heater: string[];
   switches: string[];
+  /** button + input_button domains — only filled with show_buttons_in_rooms (#535) */
+  buttons: string[];
   locks: string[];
   automations: string[];
   scripts: string[];
