@@ -9,10 +9,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { applyViewsOrder, mergeViewsOrder, renameInViewsOrder } from '../../src/utils/view-order';
+import {
+  applyViewsOrder,
+  mergeViewsOrder,
+  renameInViewsOrder,
+  reorderWithinViewsOrder,
+} from '../../src/utils/view-order';
 import { insertCustomViews } from '../../src/utils/custom-view-ref';
 import { getViewOptions } from '../../src/editor/panels/ViewVisibilityPanel';
-import { removeCustomView, updateCustomViewField } from '../../src/editor/panels/CustomConfigPanels';
+import { removeCustomView, reorderCustomView, updateCustomViewField } from '../../src/editor/panels/CustomConfigPanels';
 import { makeHass } from '../fixtures/hass';
 import type { LovelaceViewConfig } from '../../src/types/lovelace';
 import type { Simon42StrategyConfig } from '../../src/types/strategy';
@@ -219,5 +224,58 @@ describe('editor integration', () => {
     const host = makeHost({ ...BASE, views_order: ['extra'] });
     removeCustomView(host, 1);
     expect(emitted(host).views_order).toBeUndefined();
+  });
+
+  describe('reorderCustomView', () => {
+    const VIEWS = ['a', 'b', 'c'].map((path) => ({ title: path, path, icon: '', parsed_config: { cards: [] } }));
+
+    function paths(config: Simon42StrategyConfig): (string | undefined)[] {
+      return (config.custom_views || []).map((view) => view.path);
+    }
+
+    it('moves the view and keeps its configuration', () => {
+      const host = makeHost({ custom_views: VIEWS });
+      reorderCustomView(host, 2, 0);
+      expect(emitted(host).custom_views).toEqual([VIEWS[2], VIEWS[0], VIEWS[1]]);
+      expect(emitted(host).views_order).toBeUndefined();
+      expect(keys(host).slice(-3)).toEqual(['c', 'a', 'b']);
+    });
+
+    it('keeps the tabs in sync with a stored, partial views_order', () => {
+      const host = makeHost({ custom_views: VIEWS, views_order: ['a', 'wohnzimmer', 'b'] });
+      const before = keys(host);
+      reorderCustomView(host, 2, 0);
+      const after = keys(host);
+      expect(after.filter((key) => paths(host._config).includes(key))).toEqual(['c', 'a', 'b']);
+      // All other tabs keep their slot.
+      function maskCustom(key: string): string {
+        return ['a', 'b', 'c'].includes(key) ? '*' : key;
+      }
+      expect(after.map(maskCustom)).toEqual(before.map(maskCustom));
+    });
+
+    it('does not emit a configuration for invalid or unchanged indexes', () => {
+      const host = makeHost({ custom_views: VIEWS });
+      reorderCustomView(host, 0, 0);
+      reorderCustomView(host, 0, 3);
+      reorderCustomView(host, Number.NaN, 1);
+      expect(host._fireConfigChanged).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('reorderWithinViewsOrder', () => {
+  it('swaps only the slots of the given paths', () => {
+    expect(reorderWithinViewsOrder(['a', 'lights', 'b', 'kueche', 'c'], ['c', 'a', 'b'])).toEqual([
+      'c',
+      'lights',
+      'a',
+      'kueche',
+      'b',
+    ]);
+  });
+
+  it('ignores unlisted and duplicate paths', () => {
+    expect(reorderWithinViewsOrder(['a', 'lights', 'b'], ['x', 'b', '', 'b', 'a'])).toEqual(['b', 'lights', 'a']);
   });
 });
