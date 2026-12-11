@@ -57,6 +57,7 @@
     "covers_closed": "Všetky rolety zatvorené",
     "security_unsafe": "nezabezpečené",
     "security_safe": "Všetko zabezpečené",
+    "security_unverified": "Stav zabezpečenia sa nedá overiť",
     "batteries_critical_one": "batéria kriticky slabá",
     "batteries_critical_many": "batérií kriticky slabých",
     "batteries_ok": "Všetky batérie v poriadku",

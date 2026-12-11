@@ -58,6 +58,7 @@
     "covers_closed": "All covers closed",
     "security_unsafe": "unsafe",
     "security_safe": "All secure",
+    "security_unverified": "Cannot verify security",
     "batteries_critical_one": "battery critical",
     "batteries_critical_many": "batteries critical",
     "batteries_ok": "All batteries OK",
