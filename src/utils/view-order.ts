@@ -102,6 +102,21 @@ export function renameInViewsOrder(
 }
 
 /**
+ * Bring `paths` into the given relative order inside a `views_order` list.
+ * They only swap the slots they already occupy; all other views stay put
+ * and paths missing from the list are ignored.
+ */
+export function reorderWithinViewsOrder(order: readonly string[], paths: readonly string[]): string[] {
+  const queue = [...new Set(paths)].filter(function isListed(path) {
+    return order.includes(path);
+  });
+  const moved = new Set(queue);
+  return [...new Set(order)].map(function fillSlot(key) {
+    return moved.has(key) ? (queue.shift() ?? key) : key;
+  });
+}
+
+/**
  * Build the `views_order` to persist after a drag & drop in the editor.
  *
  * `displayed` is the full new order of the views the editor currently

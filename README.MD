@@ -538,6 +538,8 @@ sections:
   <img src="https://raw.githubusercontent.com/TheRealSimon42/simon42-dashboard-strategy/main/assets/Custom-View-hinzufugen.gif" alt="Custom View hinzufügen" width="800" />
 </p>
 
+**Reihenfolge** *(ab v1.6.0)* — Im Editor lassen sich die Custom Views über das Griff-Symbol per Drag & Drop in die gewünschte Reihenfolge ziehen. Die Tabs folgen dieser Reihenfolge, auch wenn unter „Reihenfolge der Tabs" eine eigene Sortierung (`views_order`) gespeichert ist: Die Custom Views tauschen dann nur untereinander die Plätze, alle anderen Tabs bleiben, wo sie sind. Ohne `views_order` gilt weiterhin die eingestellte Position (`after_view`); die Listen-Reihenfolge entscheidet dann zwischen Views mit derselben Position. Soll eine Custom View hinter einer anderen Custom View stehen, muss sie auch in der Liste nach ihr kommen.
+
 **Views aus anderen Dashboards referenzieren** *(ab v1.4.0)* — Statt YAML zu kopieren, kann eine Custom View auch eine View aus einem anderen Dashboard **per Referenz** einbinden (Button „View aus Dashboard referenzieren"). Die View wird bei jedem Laden live aus dem Quell-Dashboard übernommen — Änderungen dort erscheinen automatisch auch im Simon42-Dashboard, ganz ohne Copy & Paste. Dashboard und View werden per Dropdown gewählt; Titel und Pfad werden automatisch vorbefüllt und bleiben anpassbar.
 
 Zu wissen:
