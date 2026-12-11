@@ -24,6 +24,10 @@ type SummaryType = 'lights' | 'covers' | 'security' | 'batteries' | 'climate' | 
 // not "unavailable" (chiefly "unknown") is indeterminate and shown as open.
 const KNOWN_COVER_STATES = new Set(['open', 'opening', 'closing', 'closed']);
 
+function securityEntityState(hass: HomeAssistant, id: string): HassEntity | undefined {
+  return Reflect.get(hass.states, id) as HassEntity | undefined;
+}
+
 function needsSecurityClass(state: HassEntity | undefined): boolean {
   return !state || (!state.attributes.device_class && (state.state === 'unknown' || state.state === 'unavailable'));
 }
@@ -239,7 +243,7 @@ class Simon42SummaryCard extends LitElement {
             continue;
           }
           if (!isCover && entry.platform && SECURITY_EXCLUDED_PLATFORMS.has(entry.platform)) continue;
-          const state = hass.states[id];
+          const state = securityEntityState(hass, id);
           const deviceClass = state?.attributes.device_class;
           if (!deviceClass) {
             if (needsSecurityClass(state)) this._unclassifiedSecurityIds.add(id);
@@ -296,7 +300,7 @@ class Simon42SummaryCard extends LitElement {
     if (this._config.summary_type === 'security') {
       this._securityConfirmed = false;
       for (const id of this._unclassifiedSecurityIds) {
-        const state = this.hass.states[id];
+        const state = securityEntityState(this.hass, id);
         if (!needsSecurityClass(state)) {
           this._relevantEntityIds = null;
           break;
@@ -348,7 +352,7 @@ class Simon42SummaryCard extends LitElement {
       case 'security':
         this._securityConfirmed = this._unclassifiedSecurityIds.size === 0;
         for (const id of this._relevantEntityIds) {
-          const value = hass.states[id]?.state;
+          const value = securityEntityState(hass, id)?.state;
           const lock = id.startsWith('lock.');
           const cover = id.startsWith('cover.');
           if (value === (lock ? 'unlocked' : cover ? 'open' : 'on')) count++;
