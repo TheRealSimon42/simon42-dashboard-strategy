@@ -41,6 +41,7 @@ import { isRelayOpeningSensor } from '../utils/entity-filter';
 import { buildCoverControlBadges } from '../utils/cover-controls';
 import { densePlacement } from '../utils/view-builder';
 import { tileStateContentOptions } from '../utils/tile-state-content';
+import { deviceFieldText } from '../utils/device-utils';
 
 // HA supported_features bitmask values
 const FAN_SET_SPEED = 1;
@@ -745,8 +746,8 @@ class Simon42ViewRoomStrategy extends HTMLElement {
         if (deviceId) {
           const device = Registry.getDevice(deviceId);
           if (device) {
-            const mfr = (device.manufacturer || '').toLowerCase();
-            const model = (device.model || '').toLowerCase();
+            const mfr = deviceFieldText(device.manufacturer);
+            const model = deviceFieldText(device.model);
             isReolink = mfr.includes('reolink') || model.includes('reolink');
             isAqara = mfr.includes('aqara') || model.includes('aqara');
           }
