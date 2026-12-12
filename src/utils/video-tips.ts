@@ -9,6 +9,7 @@
 
 import type { HomeAssistant } from '../types/homeassistant';
 import { VIDEO_TIPS, MAX_VIDEO_TIPS, type VideoTip } from '../data/video-tips';
+import { deviceFieldText } from './device-utils';
 
 const DISMISSED_STORAGE_KEY = 's42-dismissed-video-tips';
 
@@ -24,8 +25,8 @@ function hasDeviceModel(hass: HomeAssistant, needles: readonly string[]): boolea
     return n.toLowerCase();
   });
   for (const device of Object.values(hass.devices)) {
-    const model = (device.model ?? '').toLowerCase();
-    const modelId = (device.model_id ?? '').toLowerCase();
+    const model = deviceFieldText(device.model);
+    const modelId = deviceFieldText(device.model_id);
     if (!model && !modelId) continue;
     if (
       lowered.some(function contains(n) {

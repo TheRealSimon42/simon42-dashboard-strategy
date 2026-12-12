@@ -302,6 +302,25 @@ describe('matchVideoTips', () => {
     expect(matchVideoTips(withOtherShelly, new Set()).map(function toId(t) { return t.id; })).not.toContain('shelly-3em');
   });
 
+  it('does not crash on devices whose model is not a string (issue #590)', () => {
+    // Integrations can store non-string JSON in the registry (here a numeric
+    // model, no entities attached). This used to throw
+    // "(t.model ?? \"\").toLowerCase is not a function" and abort the strategy.
+    const hass = initHass({
+      devices: [
+        { id: 'dev_numeric', name: 'Zahlenmodell', model: 3 as unknown as string },
+        { id: 'dev_object', name: 'Objektmodell', model: { v: 1 } as unknown as string },
+        { id: 'dev_3em', name: 'Stromzähler', model: 'Shelly Pro 3EM' },
+      ],
+      entities: [{ entity_id: 'sensor.pro3em_power', state: '5', device_id: 'dev_3em', platform: 'shelly' }],
+    });
+    let ids: string[] = [];
+    expect(function run() {
+      ids = matchVideoTips(hass, new Set()).map(function toId(t) { return t.id; });
+    }).not.toThrow();
+    expect(ids).toContain('shelly-3em');
+  });
+
   it('caps the result at three tips', () => {
     const hass = initHass({
       ...maintenanceSpec(),
