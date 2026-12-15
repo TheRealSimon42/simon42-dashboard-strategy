@@ -144,7 +144,22 @@ async function checkNestedScenes(session, settings, ws, problems) {
   });
 }
 
+/** Nested tiles have to fit their own group, even in a narrow section. */
+async function checkNestedWidth(session, settings, ws, problems) {
+  await withStrategyPatch(ws, settings, { nested_light_groups: true }, async () => {
+    await readyView(session, settings, 'living_room');
+    const card = session.page.locator('simon42-lights-group-card').first();
+    const leaf = card.locator('.group-block .group-block .group-children > hui-tile-card').first();
+    await leaf.waitFor({ state: 'visible', timeout: LIGHT_GROUP_TIMEOUT_MS });
+    const overflow = await card
+      .locator('.group-children')
+      .evaluateAll((grids) => grids.map((grid) => grid.scrollWidth - grid.clientWidth));
+    if (overflow.some((width) => width > 1)) problems.push('nested grid overflows in pixels: ' + overflow.join(', '));
+  });
+}
+
 const CHECKS = [
+  { name: 'nested light group width', run: checkNestedWidth },
   { name: 'nested group scenes (#503)', run: checkNestedScenes },
   { name: 'radon badges (#464)', run: checkRadon },
   { name: 'light group members from group_entities (#547)', run: checkLightGroupMembers },
