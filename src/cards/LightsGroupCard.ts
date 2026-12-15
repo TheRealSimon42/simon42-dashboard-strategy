@@ -171,9 +171,10 @@ class Simon42LightsGroupCard extends LitElement {
     }
     .group-children {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
       gap: 8px;
-      padding-left: 44px;
+      /* Reserve space for the tile before indenting the next level. */
+      padding-inline-start: clamp(0px, 100% - 260px, 44px);
     }
     .group-children[hidden] {
       display: none;

@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { getEffectiveDeviceAreaId, deviceLookupFromRecord } from '../../src/utils/device-utils';
+import { getEffectiveDeviceAreaId, deviceLookupFromRecord, deviceFieldText } from '../../src/utils/device-utils';
 import type { DeviceRegistryEntry } from '../../src/types/registries';
 
 function device(partial: Partial<DeviceRegistryEntry> & { id: string }): DeviceRegistryEntry {
@@ -69,5 +69,17 @@ describe('getEffectiveDeviceAreaId', () => {
   it('resolves to null for an unknown device', () => {
     expect(getEffectiveDeviceAreaId(undefined, lookup)).toBeNull();
     expect(getEffectiveDeviceAreaId(lookup('nope'), lookup)).toBeNull();
+  });
+});
+
+describe('deviceFieldText', () => {
+  it('lower-cases strings and tolerates non-string registry values', () => {
+    expect(deviceFieldText('Shelly Pro 3EM')).toBe('shelly pro 3em');
+    expect(deviceFieldText(42)).toBe('42');
+    expect(deviceFieldText(true)).toBe('true');
+    expect(deviceFieldText(null)).toBe('');
+    expect(deviceFieldText(undefined)).toBe('');
+    expect(deviceFieldText({ model: 'x' })).toBe('');
+    expect(deviceFieldText(['a'])).toBe('');
   });
 });
