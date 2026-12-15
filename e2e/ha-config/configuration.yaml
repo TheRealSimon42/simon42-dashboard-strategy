@@ -100,6 +100,18 @@ template:
         unit_of_measurement: 'm³'
         state: '1234.5'
   - binary_sensor:
+      - name: E2E Offline Contact
+        unique_id: e2e_offline_contact
+        availability: '{{ false }}'
+        device_class: door
+        state: '{{ false }}'
+      - name: E2E CO Alert
+        unique_id: e2e_co_alert
+        device_class: carbon_monoxide
+        state: '{{ true }}'
+      - name: E2E Generic
+        unique_id: e2e_generic
+        state: '{{ true }}'
       - name: E2E Kitchen Window
         unique_id: e2e_kitchen_window
         device_class: window

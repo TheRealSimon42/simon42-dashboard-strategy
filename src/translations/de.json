@@ -58,6 +58,7 @@
     "covers_closed": "Alle Rollos geschlossen",
     "security_unsafe": "unsicher",
     "security_safe": "Alles gesichert",
+    "security_unverified": "Sicherheitsstatus nicht überprüfbar",
     "batteries_critical_one": "Batterie kritisch",
     "batteries_critical_many": "Batterien kritisch",
     "batteries_ok": "Alle Batterien OK",

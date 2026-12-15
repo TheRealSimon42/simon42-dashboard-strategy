@@ -57,6 +57,7 @@
     "covers_closed": "Wszystkie osłony zamknięte",
     "security_unsafe": "niezabezpieczone",
     "security_safe": "Wszystko bezpieczne",
+    "security_unverified": "Nie można potwierdzić bezpieczeństwa",
     "batteries_critical_one": "bateria krytyczna",
     "batteries_critical_many": "baterie krytyczne",
     "batteries_ok": "Wszystkie baterie OK",
