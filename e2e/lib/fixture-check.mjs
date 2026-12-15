@@ -125,7 +125,27 @@ async function checkUserGivenTileName(session, settings, _ws, problems) {
     problems.push(`tile of ${USER_NAMED_ENTITY.entity} is named "${tile.name}", expected "${USER_NAMED_ENTITY.name}"`);
 }
 
+/** A scene targeting the subgroup must not be duplicated on the parent (#503). */
+async function checkNestedScenes(session, settings, ws, problems) {
+  const patch = { nested_light_groups: true, light_group_scene_chips_in_rooms: true };
+  await withStrategyPatch(ws, settings, patch, async () => {
+    await readyView(session, settings, 'living_room');
+    const card = session.page.locator('simon42-lights-group-card').first();
+    const rows = await card
+      .locator('.chips:not(:empty)')
+      .evaluateAll((items) => items.map((item) => [item.dataset.entityId, item.dataset.scenes]));
+    const owners = new Map(rows);
+    if (
+      owners.get('light.e2e_living_room_group') !== 'scene.e2e_reading' ||
+      owners.get('light.e2e_parent') !== 'scene.e2e_together'
+    ) {
+      problems.push('unexpected nested scene chips: ' + JSON.stringify(rows));
+    }
+  });
+}
+
 const CHECKS = [
+  { name: 'nested group scenes (#503)', run: checkNestedScenes },
   { name: 'radon badges (#464)', run: checkRadon },
   { name: 'light group members from group_entities (#547)', run: checkLightGroupMembers },
   { name: 'garage door badge with option (#506)', run: checkGarageDoorBadge },

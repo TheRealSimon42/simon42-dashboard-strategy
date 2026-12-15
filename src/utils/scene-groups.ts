@@ -182,6 +182,10 @@ export function assignScenesToLights(
     return rivals.some((rival) => {
       if (rival === lightId) return false;
       const other = covers.get(rival) ?? new Set<string>();
+      // A parent may list the subgroup ID instead of its bulbs (#503).
+      // Prefer that subgroup, but keep the one-lamp tie-breaker below:
+      // a plain lamp lists itself. Ignore circular parent relationships.
+      if (own.has(rival) && !other.has(rival) && !other.has(lightId)) return true;
       if (isStrictSubset(other, own)) return true;
       // Equal member sets: the group that lists the other light keeps it.
       return sameSet(other, own) && other.has(lightId) && !own.has(rival);
