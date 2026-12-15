@@ -37,7 +37,7 @@ class Simon42UnavailableAlertBadge extends LitElement {
     this._config = config;
   }
 
-  private _navigate(): void {
+  private _navigate(this: void): void {
     window.history.pushState(null, '', 'maintenance');
     window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
   }
