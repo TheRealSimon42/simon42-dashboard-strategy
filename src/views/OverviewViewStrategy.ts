@@ -23,7 +23,9 @@ import type {
 } from '../types/lovelace';
 import type { AreaRegistryEntry } from '../types/registries';
 import { Registry } from '../Registry';
-import { collectPersons, findWeatherEntity, findDummySensor } from '../utils/entity-filter';
+import { collectPersons, findWeatherEntity } from '../utils/entity-filter';
+import { buildMaintenanceScan, countUnavailable, haVersionAtLeast } from '../utils/maintenance-utils';
+import '../cards/UnavailableAlertBadge';
 import { getVisibleAreas } from '../utils/name-utils';
 import { createPersonBadges } from '../utils/badge-builder';
 import { createOverviewSection, createCustomCardsSection } from '../sections/OverviewSection';
@@ -36,7 +38,7 @@ import { createPersonsSection } from '../sections/PersonsSection';
 import { createVacuumsSection } from '../sections/VacuumsSection';
 import { createMaintenanceSection } from '../sections/MaintenanceSection';
 import { createOverviewView } from '../utils/view-builder';
-import { getSectionVisibleUsers, userVisibilityConditions } from '../utils/view-visibility';
+import { getSectionVisibleUsers, getViewVisibleUsers, userVisibilityConditions } from '../utils/view-visibility';
 import { timeStart, timeEnd, debugLog } from '../utils/debug';
 import { hasState } from '../utils/state-utils';
 
@@ -114,8 +116,6 @@ interface SectionBuildContext {
   visibleAreas: AreaRegistryEntry[];
   /** Resolved weather entity (config override or auto-discovery) */
   weatherEntity: string | null;
-  /** Dummy sensor for entity-less cards */
-  someSensorId: string;
   /** custom_cards grouped by target_section (built-in or custom key) */
   customCardsBySection: Map<string, CustomCard[]>;
 }
@@ -131,9 +131,8 @@ type SectionBuilder = (ctx: SectionBuildContext) => LovelaceSectionConfig | Love
 // unknown key, so a registry entry without a builder (or vice versa)
 // is a compile error, not a silently empty section.
 const SECTION_BUILDER_IMPL: Record<SectionKey, SectionBuilder> = {
-  overview: ({ hass, config, someSensorId, customCardsBySection }) =>
+  overview: ({ hass, config, customCardsBySection }) =>
     createOverviewSection({
-      someSensorId,
       showSearchCard: config.show_search_card === true,
       config,
       hass,
@@ -245,7 +244,6 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
     const configuredWeather = dashboardConfig.weather_entity;
     const weatherEntity =
       configuredWeather && hasState(hass, configuredWeather) ? configuredWeather : findWeatherEntity(hass);
-    const someSensorId = findDummySensor(hass);
 
     // Person badges (default-on; suppress via show_person_badges=false to swap in
     // your own person badges through custom_badges instead).
@@ -277,7 +275,6 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
       hiddenHeadings: new Set(dashboardConfig.hidden_section_headings || []),
       visibleAreas,
       weatherEntity: weatherEntity ?? null,
-      someSensorId,
       customCardsBySection,
     };
 
@@ -374,28 +371,31 @@ export class Simon42ViewOverviewStrategy extends HTMLElement {
       });
     }
 
-    // Optional "unavailable entities" alert badge — count entities whose
-    // state is "unavailable", skipping ones the user hid. Auto-hide at zero.
+    // Match the maintenance page: devices count once when all visible
+    // entities are unavailable; standalone entities count individually.
     const alertBadges: LovelaceBadgeConfig[] = [];
-    if (dashboardConfig.show_unavailable_alert_badge === true) {
-      let count = 0;
-      for (const [entityId, state] of Object.entries(hass.states)) {
-        if (state.state !== 'unavailable') continue;
-        if (Registry.isExcludedByLabel(entityId)) continue;
-        if (Registry.isHiddenByConfig(entityId)) continue;
-        const entry = Registry.getEntity(entityId);
-        if (entry?.hidden) continue;
-        count++;
-      }
-      if (count > 0 && someSensorId) {
-        alertBadges.push({
-          type: 'entity',
-          entity: someSensorId,
-          name: String(count),
-          icon: 'mdi:alert-circle-outline',
-          color: 'red',
-          show_state: false,
-        });
+    // HA 2024.7 has neither custom nor shortcut badges. Do not raise the
+    // minimum HA version for an optional badge or borrow an unrelated entity.
+    if (dashboardConfig.show_unavailable_alert_badge === true && haVersionAtLeast(hass, 2024, 8)) {
+      const maintenanceScan = buildMaintenanceScan(hass, dashboardConfig);
+      const count = countUnavailable(hass, maintenanceScan);
+      if (count > 0) {
+        const badge: LovelaceBadgeConfig = haVersionAtLeast(hass, 2026, 5)
+          ? {
+              type: 'shortcut',
+              text: String(count),
+              icon: 'mdi:alert-circle-outline',
+              color: 'red',
+              tap_action: { action: 'navigate', navigation_path: 'maintenance' },
+            }
+          : {
+              type: 'custom:simon42-unavailable-alert-badge',
+              count,
+              label: localize('maintenance.unavailable'),
+            };
+        const visibility = userVisibilityConditions(getViewVisibleUsers(dashboardConfig, 'maintenance'));
+        if (visibility) badge.visibility = visibility;
+        alertBadges.push(badge);
       }
     }
 

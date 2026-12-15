@@ -252,7 +252,7 @@
     "power_badge_none": "Žiadny (bez odznaku príkonu)",
     "power_badge_entity_desc": "Voliteľné. Pridá do hlavičky prehľadu (vedľa odznakov osôb) malý odznak s aktuálnou hodnotou vybraného senzora. Vyberte entitu, ktorá predstavuje vašu aktuálnu spotrebu (napr. príkon zo siete, príkon zásuvky). Vyžaduje senzor s device_class \"power\" alebo jednotkou W/kW; inak výber neponúkne žiadne možnosti.",
     "show_unavailable_alert_badge": "Zobraziť odznak „nedostupné entity“",
-    "show_unavailable_alert_badge_desc": "Pridá do hlavičky prehľadu malý červený odznak s počtom entít v stave \"unavailable\" (pokazená integrácia, vybitá batéria, zariadenie offline). Pri nule sa skryje. Rešpektuje štítok no_dboard a skrytie jednotlivých entít.",
+    "show_unavailable_alert_badge_desc": "Červený odznak zobrazuje počet nedostupných zariadení ako na stránke údržby. Zariadenie sa počíta, len ak sú nedostupné všetky jeho viditeľné entity. Entity bez zariadenia sa počítajú jednotlivo. Výnimky údržby sa zohľadnia. Pri nule sa odznak skryje.",
     "show_now_playing_badge": "Zobraziť odznak „práve hrá“",
     "show_now_playing_badge_desc": "Pridá do hlavičky prehľadu malý zelený odznak s prvým prehrávačom médií v stave \"playing\". Kliknutím sa otvorí ovládanie médií. Keď nič nehrá, skryje sa.",
     "show_sun_badge": "Zobraziť odznak slnka (východ/západ)",

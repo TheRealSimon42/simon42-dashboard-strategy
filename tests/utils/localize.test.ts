@@ -22,5 +22,6 @@ describe('localize', () => {
     setupLocalize(hassWithLanguage('ar'));
     expect(localize('views.lights')).toBe('الأضواء');
     expect(localize('views.overview')).toBe('نظرة عامة');
+    expect(localize('summary.security_unverified')).toBe('يتعذّر التحقق من حالة الأمان');
   });
 });

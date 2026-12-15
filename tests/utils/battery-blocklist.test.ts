@@ -127,7 +127,7 @@ describe('battery blocklist — batteries view', () => {
 describe('battery blocklist — overview summary tiles', () => {
   function summaryCards(config: Simon42StrategyConfig): LovelaceCardConfig[] {
     const hass = setup(config);
-    const section = createOverviewSection({ someSensorId: null, showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
     const found: LovelaceCardConfig[] = [];
     function walk(cards: LovelaceCardConfig[] | undefined): void {
       for (const card of cards ?? []) {
