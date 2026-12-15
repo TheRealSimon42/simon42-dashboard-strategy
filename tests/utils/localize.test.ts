@@ -17,4 +17,10 @@ describe('localize', () => {
     expect(localize('views.lights')).toBe('Svetlá');
     expect(localize('views.overview')).toBe('Prehľad');
   });
+
+  it('returns Arabic texts for language ar', () => {
+    setupLocalize(hassWithLanguage('ar'));
+    expect(localize('views.lights')).toBe('الأضواء');
+    expect(localize('views.overview')).toBe('نظرة عامة');
+  });
 });
