@@ -28,8 +28,85 @@ import { DEFAULT_SECTIONS_ORDER } from '../../types/strategy';
 import { SECTION_META_BY_KEY } from '../../sections/section-registry';
 import { localize } from '../../utils/localize';
 import { getViewOptions } from './ViewVisibilityPanel';
-import { renameInViewsOrder } from '../../utils/view-order';
+import { mergeViewsOrder, renameInViewsOrder, reorderWithinViewsOrder } from '../../utils/view-order';
 import type { StrategyEditorHost, RefDashboardOption } from '../editor-host';
+
+// -- Drag & drop reordering (custom badges, custom views) ------------------
+
+/** Copy of `list` with one entry moved; null when the indexes change nothing. */
+function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): T[] | null {
+  if (
+    !Number.isInteger(fromIndex) ||
+    !Number.isInteger(toIndex) ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return null;
+  }
+  const next = [...list];
+  next.splice(toIndex, 0, ...next.splice(fromIndex, 1));
+  return next;
+}
+
+function handleCustomItemDragStart(ev: DragEvent): void {
+  const dragHandle = (ev.target as HTMLElement).closest('.drag-handle');
+  if (!dragHandle) {
+    ev.preventDefault();
+    return;
+  }
+
+  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
+  if (!item) {
+    ev.preventDefault();
+    return;
+  }
+
+  item.classList.add('dragging');
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', item.dataset.index || '');
+    // Only the handle is draggable (a draggable card blocks text selection in its YAML field in Firefox),
+    // so show the whole card as drag preview.
+    const rect = item.getBoundingClientRect();
+    ev.dataTransfer.setDragImage(item, ev.clientX - rect.left, ev.clientY - rect.top);
+  }
+}
+
+function handleCustomItemDragEnd(host: StrategyEditorHost, ev: DragEvent): void {
+  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
+  if (item) item.classList.remove('dragging');
+
+  host.shadowRoot?.querySelectorAll('.custom-item.drag-over').forEach((element) => {
+    element.classList.remove('drag-over');
+  });
+}
+
+function handleCustomItemDragOver(ev: DragEvent): void {
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+  (ev.currentTarget as HTMLElement).classList.add('drag-over');
+}
+
+function handleCustomItemDragLeave(ev: DragEvent): void {
+  (ev.currentTarget as HTMLElement).classList.remove('drag-over');
+}
+
+/** Drop on a `.custom-item`: calls `reorder` with the indexes of the dragged and the target item. */
+function handleCustomItemDrop(ev: DragEvent, reorder: (fromIndex: number, toIndex: number) => void): void {
+  ev.stopPropagation();
+  ev.preventDefault();
+
+  const dropTarget = ev.currentTarget as HTMLElement;
+  dropTarget.classList.remove('drag-over');
+
+  // Only accept items of the same list: badges and views both use plain indexes.
+  const dragged = dropTarget.parentElement?.querySelector<HTMLElement>(':scope > .custom-item.dragging');
+  if (!dragged) return;
+  reorder(Number(dragged.dataset.index), Number(dropTarget.dataset.index));
+}
 
 // -- Custom Cards ---------------------------------------------------------
 
@@ -282,11 +359,11 @@ function renderCustomBadgeItem(host: StrategyEditorHost, badge: CustomBadge, ind
 
   return html`
     <div class="custom-item" data-index=${index}
-      @dragstart=${(ev: DragEvent) => handleCustomBadgeDragStart(ev)}
-      @dragend=${(ev: DragEvent) => handleCustomBadgeDragEnd(host, ev)}
-      @dragover=${(ev: DragEvent) => handleCustomBadgeDragOver(ev)}
-      @dragleave=${(ev: DragEvent) => handleCustomBadgeDragLeave(ev)}
-      @drop=${(ev: DragEvent) => handleCustomBadgeDrop(host, ev)}>
+      @dragstart=${(ev: DragEvent) => handleCustomItemDragStart(ev)}
+      @dragend=${(ev: DragEvent) => handleCustomItemDragEnd(host, ev)}
+      @dragover=${(ev: DragEvent) => handleCustomItemDragOver(ev)}
+      @dragleave=${(ev: DragEvent) => handleCustomItemDragLeave(ev)}
+      @drop=${(ev: DragEvent) => handleCustomItemDrop(ev, (from, to) => reorderCustomBadge(host, from, to))}>
       <div class="custom-item-header">
         <div>
           <span class="drag-handle" draggable="true">&#x2630;</span>
@@ -306,86 +383,12 @@ function renderCustomBadgeItem(host: StrategyEditorHost, badge: CustomBadge, ind
 }
 
 export function reorderCustomBadge(host: StrategyEditorHost, fromIndex: number, toIndex: number): void {
-  const customBadges = [...(host._config.custom_badges || [])];
-  if (
-    !Number.isInteger(fromIndex) ||
-    !Number.isInteger(toIndex) ||
-    fromIndex < 0 ||
-    toIndex < 0 ||
-    fromIndex >= customBadges.length ||
-    toIndex >= customBadges.length ||
-    fromIndex === toIndex
-  ) {
-    return;
-  }
-
-  const movedBadge = customBadges.at(fromIndex);
-  if (!movedBadge) return;
-  customBadges.splice(fromIndex, 1);
-  customBadges.splice(toIndex, 0, movedBadge);
+  const customBadges = moveItem(host._config.custom_badges || [], fromIndex, toIndex);
+  if (!customBadges) return;
 
   const newConfig: Simon42StrategyConfig = { ...host._config, custom_badges: customBadges };
   host._config = newConfig;
   host._fireConfigChanged(newConfig);
-}
-
-function handleCustomBadgeDragStart(ev: DragEvent): void {
-  const dragHandle = (ev.target as HTMLElement).closest('.drag-handle');
-  if (!dragHandle) {
-    ev.preventDefault();
-    return;
-  }
-
-  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
-  if (!item) {
-    ev.preventDefault();
-    return;
-  }
-
-  item.classList.add('dragging');
-  if (ev.dataTransfer) {
-    ev.dataTransfer.effectAllowed = 'move';
-    ev.dataTransfer.setData('text/plain', item.dataset.index || '');
-    // Only the handle is draggable (a draggable card blocks text selection in its YAML field in Firefox),
-    // so show the whole card as drag preview.
-    const rect = item.getBoundingClientRect();
-    ev.dataTransfer.setDragImage(item, ev.clientX - rect.left, ev.clientY - rect.top);
-  }
-}
-
-function handleCustomBadgeDragEnd(host: StrategyEditorHost, ev: DragEvent): void {
-  const item = (ev.target as HTMLElement).closest('.custom-item') as HTMLElement | null;
-  if (item) item.classList.remove('dragging');
-
-  host.shadowRoot?.querySelectorAll('#custom-badges-list .custom-item.drag-over').forEach((element) => {
-    element.classList.remove('drag-over');
-  });
-}
-
-function handleCustomBadgeDragOver(ev: DragEvent): void {
-  ev.preventDefault();
-  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-  (ev.currentTarget as HTMLElement).classList.add('drag-over');
-}
-
-function handleCustomBadgeDragLeave(ev: DragEvent): void {
-  (ev.currentTarget as HTMLElement).classList.remove('drag-over');
-}
-
-function handleCustomBadgeDrop(host: StrategyEditorHost, ev: DragEvent): void {
-  ev.stopPropagation();
-  ev.preventDefault();
-
-  const dropTarget = ev.currentTarget as HTMLElement;
-  dropTarget.classList.remove('drag-over');
-
-  const draggedIndex = ev.dataTransfer?.getData('text/plain');
-  const targetIndex = dropTarget.dataset.index;
-  if (draggedIndex === undefined || draggedIndex === '' || targetIndex === undefined) return;
-
-  const fromIndex = Number(draggedIndex);
-  const toIndex = Number(targetIndex);
-  reorderCustomBadge(host, fromIndex, toIndex);
 }
 
 function addCustomBadge(host: StrategyEditorHost): void {
@@ -511,9 +514,17 @@ function customViewIconPlaceholder(host: StrategyEditorHost, view: CustomView): 
 
 function renderCustomViewItem(host: StrategyEditorHost, view: CustomView, index: number): TemplateResult {
   return html`
-    <div class="custom-item" data-index=${index}>
+    <div class="custom-item" data-index=${index}
+      @dragstart=${(ev: DragEvent) => handleCustomItemDragStart(ev)}
+      @dragend=${(ev: DragEvent) => handleCustomItemDragEnd(host, ev)}
+      @dragover=${(ev: DragEvent) => handleCustomItemDragOver(ev)}
+      @dragleave=${(ev: DragEvent) => handleCustomItemDragLeave(ev)}
+      @drop=${(ev: DragEvent) => handleCustomItemDrop(ev, (from, to) => reorderCustomView(host, from, to))}>
       <div class="custom-item-header">
-        <strong>${view.title || localize('editor.new_view')}</strong>
+        <div>
+          <span class="drag-handle" draggable="true">&#x2630;</span>
+          <strong>${view.title || localize('editor.new_view')}</strong>
+        </div>
         <button class="btn-remove" @click=${() => removeCustomView(host, index)}>&#x2715;</button>
       </div>
       <div class="custom-item-fields">
@@ -540,8 +551,34 @@ function renderCustomViewItem(host: StrategyEditorHost, view: CustomView, index:
 }
 
 /**
+ * Move a custom view. The list order is the default tab order; a stored
+ * `views_order` takes precedence over it, so the custom views are put into
+ * the same order there — otherwise the move would not show in the tab bar.
+ */
+export function reorderCustomView(host: StrategyEditorHost, fromIndex: number, toIndex: number): void {
+  const customViews = moveItem(host._config.custom_views || [], fromIndex, toIndex);
+  if (!customViews) return;
+
+  const newConfig: Simon42StrategyConfig = { ...host._config, custom_views: customViews };
+  if (newConfig.views_order && newConfig.views_order.length > 0) {
+    // Full displayed order first: views_order may be a partial list.
+    const displayed = getViewOptions(host).map((option) => option.key);
+    newConfig.views_order = reorderWithinViewsOrder(
+      mergeViewsOrder(newConfig.views_order, displayed),
+      customViews.map((view) => view.path || '')
+    );
+  }
+  host._config = newConfig;
+  host._fireConfigChanged(newConfig);
+}
+
+/**
  * Position anchor (#377): dropdown of all generated views (in tab order)
  * after which this custom view is inserted. Default: end of the tab bar.
+ *
+ * The selects of a custom view bind the `selected` property, not the
+ * attribute: the browser ignores attribute changes once the user has picked
+ * an option, so a reordered view would show the value of its predecessor.
  */
 function renderCustomViewPositionRow(host: StrategyEditorHost, view: CustomView, index: number): TemplateResult {
   const options = getViewOptions(host).filter((option) => option.key !== view.path);
@@ -553,7 +590,7 @@ function renderCustomViewPositionRow(host: StrategyEditorHost, view: CustomView,
     <div class="custom-item-row">
       <select style="flex: 1;"
         @change=${(e: Event) => updateCustomViewAfterView(host, index, (e.target as HTMLSelectElement).value)}>
-        <option value="" ?selected=${!view.after_view}>${localize('editor.custom_view_position_end')}</option>
+        <option value="" .selected=${!view.after_view}>${localize('editor.custom_view_position_end')}</option>
         ${
           orphaned
             ? html`<option value=${view.after_view || ''} selected>&#x26A0; ${localize('editor.custom_view_position_after')} ${view.after_view}</option>`
@@ -561,7 +598,7 @@ function renderCustomViewPositionRow(host: StrategyEditorHost, view: CustomView,
         }
         ${options.map(
           (option) => html`
-          <option value=${option.key} ?selected=${view.after_view === option.key}>
+          <option value=${option.key} .selected=${view.after_view === option.key}>
             ${localize('editor.custom_view_position_after')} ${option.title}
           </option>`
         )}
@@ -626,7 +663,7 @@ function renderCustomViewRefFields(host: StrategyEditorHost, view: CustomView, i
     <div class="custom-item-row">
       <select style="flex: 1;"
         @change=${(e: Event) => refDashboardChanged(host, index, (e.target as HTMLSelectElement).value)}>
-        <option value="" ?selected=${!view.ref_dashboard} disabled>${localize('editor.ref_select_dashboard')}</option>
+        <option value="" .selected=${!view.ref_dashboard} disabled>${localize('editor.ref_select_dashboard')}</option>
         ${
           orphaned
             ? html`<option value=${view.ref_dashboard || ''} selected>&#x26A0; ${view.ref_dashboard}</option>`
@@ -634,17 +671,17 @@ function renderCustomViewRefFields(host: StrategyEditorHost, view: CustomView, i
         }
         ${dashboards.map(
           (d) => html`
-          <option value=${d.url_path} ?selected=${d.url_path === view.ref_dashboard}>${d.title}</option>
+          <option value=${d.url_path} .selected=${d.url_path === view.ref_dashboard}>${d.title}</option>
         `
         )}
       </select>
       <select style="flex: 1;" ?disabled=${!selected}
         @change=${(e: Event) => refViewChanged(host, index, (e.target as HTMLSelectElement).value)}>
-        <option value="" ?selected=${!view.ref_view} disabled>${localize('editor.ref_select_view')}</option>
+        <option value="" .selected=${!view.ref_view} disabled>${localize('editor.ref_select_view')}</option>
         ${(selected?.views || []).map((v) => {
           const value = v.path ?? String(v.index);
           const label = `${v.title || `${localize('editor.ref_view_untitled')} ${v.index + 1}`}${v.path ? ` (${v.path})` : ''}`;
-          return html`<option value=${value} ?selected=${value === view.ref_view}>${label}</option>`;
+          return html`<option value=${value} .selected=${value === view.ref_view}>${label}</option>`;
         })}
       </select>
     </div>

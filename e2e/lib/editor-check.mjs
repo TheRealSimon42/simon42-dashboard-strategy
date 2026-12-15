@@ -514,12 +514,93 @@ async function readyViewPaths(session, settings) {
   return outcome.probe.views.map((view) => view.path);
 }
 
+const CUSTOM_VIEW_PATHS = ['s42-view-a', 's42-view-b', 's42-view-c'];
+
+function storedCustomViewPaths(strategy) {
+  const views = pick(strategy, ['custom_views']);
+  return Array.isArray(views) ? views.map((view) => view.path) : [];
+}
+
+/** Path and selected position (after_view) of each custom view, as the editor list shows them. */
+async function customViewList(editor) {
+  return editor
+    .locator('#custom-views-list > .custom-item')
+    .evaluateAll((items) =>
+      items.map((item) => `${item.querySelectorAll('input').item(1).value}:${item.querySelector('select').value}`)
+    );
+}
+
+/**
+ * f) Custom views reordered by drag & drop. Runs after e), so views_order is stored: the tabs must follow anyway.
+ * The position of the first view is picked right before the drag, its dropdown value has to move along.
+ */
+async function scenarioCustomViewOrder(session, settings, ws, problems) {
+  const before = await storedStrategy(ws, settings);
+  if (storedCustomViewPaths(before).length > 0)
+    throw new Error('precondition: custom views are already in the stored config');
+  if (!Array.isArray(pick(before, ['views_order'])))
+    throw new Error('precondition: no views_order in the stored config (scenario e failed?)');
+
+  await readyView(session, settings, 'home');
+  const editor = await openEditor(session);
+  await showOnlyPanel(editor, 'mdi:tab-plus');
+  const items = editor.locator('#custom-views-list > .custom-item');
+  for (const [index, path] of CUSTOM_VIEW_PATHS.entries()) {
+    await editor.locator('#custom-views-list + .custom-item-row button').first().click();
+    const item = items.nth(index);
+    await item.waitFor();
+    for (const [field, value] of [
+      [item.locator('input').nth(0), path],
+      [item.locator('input').nth(1), path],
+      [item.locator('textarea'), 'cards: [{type: markdown, content: S42}]'],
+    ]) {
+      await field.fill(value);
+      await field.dispatchEvent('change');
+    }
+  }
+  await items.nth(0).locator('select').selectOption('home');
+
+  const [first, second, third] = CUSTOM_VIEW_PATHS;
+  const expected = [second, first, third];
+  const expectedList = [`${second}:`, `${first}:home`, `${third}:`];
+  await dragOnto(
+    session,
+    items.nth(1).locator('.drag-handle'),
+    items.nth(0).locator('.custom-item-header strong'),
+    'second custom view onto the first'
+  );
+  let listed = [];
+  try {
+    await waitFor(
+      'the editor list to show the dragged custom view first',
+      async () => {
+        listed = await customViewList(editor);
+        return sameList(listed, expectedList);
+      },
+      { timeoutMs: DRAG_RESULT_TIMEOUT_MS, intervalMs: 100 }
+    );
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Timed out')) throw error;
+    problems.push(`after the drag the editor list shows [${listed.join(', ')}], expected [${expectedList.join(', ')}]`);
+    await closeEditor(session);
+    return;
+  }
+  await saveEditor(session);
+  await waitForStoredStrategy(ws, settings, 'the new custom view order in the stored config', (strategy) =>
+    sameList(storedCustomViewPaths(strategy), expected)
+  );
+  const tabs = (await readyViewPaths(session, settings)).filter((path) => CUSTOM_VIEW_PATHS.includes(path));
+  if (!sameList(tabs, expected))
+    problems.push(`dashboard shows the custom views as [${tabs.join(', ')}], expected [${expected.join(', ')}]`);
+}
+
 const SCENARIOS = [
   { name: 'a) open editor', run: scenarioOpenEditor },
   { name: 'b) change options, save, reload', run: scenarioChangeOptions },
   { name: 'c) area order + new area (#531)', run: scenarioAreaOrder },
   { name: 'd) custom badge order (#457)', run: scenarioCustomBadgeOrder },
   { name: 'e) tab order (views_order)', run: scenarioViewsOrder },
+  { name: 'f) custom view order', run: scenarioCustomViewOrder },
 ];
 
 /** Runs the editor scenarios in order. Once the editor cannot be opened, the later ones are skipped. */
@@ -543,7 +624,7 @@ export async function checkEditor(session, settings, ws) {
     }
     results.push({ name: scenario.name, problems });
     if (scenario.run === scenarioOpenEditor && problems.length > 0) {
-      results.push({ name: 'b) to d)', problems: ['skipped: the editor did not open cleanly'] });
+      results.push({ name: 'b) to f)', problems: ['skipped: the editor did not open cleanly'] });
       break;
     }
   }
