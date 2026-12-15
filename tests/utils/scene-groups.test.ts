@@ -240,6 +240,27 @@ describe('assignScenesToLights', () => {
     });
   });
 
+  it('keeps a scene targeting a nested group on that group, with the parent as fallback (#503)', () => {
+    const grouped = makeHass({
+      entities: [
+        {
+          entity_id: 'light.room',
+          attributes: { entity_id: ['light.sofa', 'light.desk'], supported_color_modes: ['color_temp'] },
+        },
+        {
+          entity_id: 'light.sofa',
+          attributes: { group_entities: ['light.left', 'light.right'], supported_color_modes: ['color_temp'] },
+        },
+        { entity_id: 'scene.read', attributes: { entity_id: ['light.sofa'] } },
+        { entity_id: 'scene.room', attributes: { entity_id: ['light.sofa', 'light.desk'] } },
+      ],
+    });
+    const both = assignScenesToLights(grouped, ['light.room', 'light.sofa'], ['scene.read', 'scene.room']);
+    expect(Object.fromEntries(both)).toEqual({ 'light.sofa': ['scene.read'], 'light.room': ['scene.room'] });
+    const parentOnly = assignScenesToLights(grouped, ['light.room'], ['scene.read']);
+    expect(parentOnly.get('light.room')).toEqual(['scene.read']);
+  });
+
   it('falls back to the bigger group when the specific light is not part of the card', () => {
     const assignment = assignScenesToLights(nested, ['light.raum'], scenes);
     expect(assignment.get('light.raum')).toEqual(['scene.alles', 'scene.decke_hell', 'scene.lesen']);

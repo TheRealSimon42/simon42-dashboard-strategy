@@ -35,3 +35,16 @@ export function deviceLookupFromRecord(devices: Record<string, DeviceRegistryEnt
     return Reflect.get(devices, deviceId) as DeviceRegistryEntry | undefined;
   };
 }
+
+/**
+ * Lower-cased text of a device registry field (`model`, `model_id`,
+ * `manufacturer`, ...). The registry types say `string | null`, but
+ * integrations can store other JSON values (e.g. a numeric model), and
+ * calling `.toLowerCase()` on those aborts the whole strategy. Numbers and
+ * booleans are kept as their text; null, undefined and objects become ''.
+ */
+export function deviceFieldText(value: unknown): string {
+  if (typeof value === 'string') return value.toLowerCase();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value).toLowerCase();
+  return '';
+}

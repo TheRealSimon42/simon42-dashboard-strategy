@@ -59,6 +59,37 @@ async function withStrategyPatch(ws, settings, patch, check) {
 
 // -- Checks -------------------------------------------------------------------------------------------------------
 
+/** #593: isolate a locked door, a generic sensor, a missing contact and a known alarm from the demo entities. */
+async function checkSecurityStatus(session, settings, ws, problems) {
+  const registry = await ws.call('config/entity_registry/list');
+  const candidates = registry.map((item) => item.entity_id).filter((id) => /^(lock|cover|binary_sensor)\./.test(id));
+  const baseline = ['lock.e2e_front_door_lock', 'binary_sensor.e2e_generic'];
+  const contact = 'binary_sensor.e2e_offline_contact';
+  const alarm = 'binary_sensor.e2e_co_alert';
+  for (const id of [...baseline, contact, alarm]) {
+    if (!candidates.includes(id)) throw new Error(`Missing test fixture: ${id}`);
+  }
+  const scenarios = [
+    [[], 'All secure'],
+    [[contact], 'Cannot verify security'],
+    [[contact, alarm], '1 unsafe'],
+    [[alarm], '1 unsafe'],
+  ];
+  for (const [extra, expected] of scenarios) {
+    const hidden = candidates.filter((id) => !baseline.includes(id) && !extra.includes(id));
+    const patch = {
+      hide_unavailable_entities: true,
+      areas_options: { living_room: { groups_options: { binary_sensor: { hidden } } } },
+    };
+    await withStrategyPatch(ws, settings, patch, async () => {
+      await readyView(session, settings, 'home');
+      const labels = await session.page.locator('simon42-summary-card .name').allTextContents();
+      if (!labels.includes(expected))
+        problems.push(`with [${extra.join(', ')}] expected "${expected}", got [${labels.join(', ')}]`);
+    });
+  }
+}
+
 /** Radon (#464/#521): a badge for the airQ sensor without device_class (radon unit only) and for device_class radon. */
 async function checkRadon(session, settings, _ws, problems) {
   const bedroom = await badgeEntities(session, settings, 'bedroom');
@@ -125,9 +156,45 @@ async function checkUserGivenTileName(session, settings, _ws, problems) {
     problems.push(`tile of ${USER_NAMED_ENTITY.entity} is named "${tile.name}", expected "${USER_NAMED_ENTITY.name}"`);
 }
 
+/** A scene targeting the subgroup must not be duplicated on the parent (#503). */
+async function checkNestedScenes(session, settings, ws, problems) {
+  const patch = { nested_light_groups: true, light_group_scene_chips_in_rooms: true };
+  await withStrategyPatch(ws, settings, patch, async () => {
+    await readyView(session, settings, 'living_room');
+    const card = session.page.locator('simon42-lights-group-card').first();
+    const rows = await card
+      .locator('.chips:not(:empty)')
+      .evaluateAll((items) => items.map((item) => [item.dataset.entityId, item.dataset.scenes]));
+    const owners = new Map(rows);
+    if (
+      owners.get('light.e2e_living_room_group') !== 'scene.e2e_reading' ||
+      owners.get('light.e2e_parent') !== 'scene.e2e_together'
+    ) {
+      problems.push('unexpected nested scene chips: ' + JSON.stringify(rows));
+    }
+  });
+}
+
+/** Nested tiles have to fit their own group, even in a narrow section. */
+async function checkNestedWidth(session, settings, ws, problems) {
+  await withStrategyPatch(ws, settings, { nested_light_groups: true }, async () => {
+    await readyView(session, settings, 'living_room');
+    const card = session.page.locator('simon42-lights-group-card').first();
+    const leaf = card.locator('.group-block .group-block .group-children > hui-tile-card').first();
+    await leaf.waitFor({ state: 'visible', timeout: LIGHT_GROUP_TIMEOUT_MS });
+    const overflow = await card
+      .locator('.group-children')
+      .evaluateAll((grids) => grids.map((grid) => grid.scrollWidth - grid.clientWidth));
+    if (overflow.some((width) => width > 1)) problems.push('nested grid overflows in pixels: ' + overflow.join(', '));
+  });
+}
+
 const CHECKS = [
+  { name: 'nested light group width', run: checkNestedWidth },
+  { name: 'nested group scenes (#503)', run: checkNestedScenes },
   { name: 'radon badges (#464)', run: checkRadon },
   { name: 'light group members from group_entities (#547)', run: checkLightGroupMembers },
+  { name: 'security tile distinguishes missing contacts from alarms (#593)', run: checkSecurityStatus },
   { name: 'garage door badge with option (#506)', run: checkGarageDoorBadge },
   { name: 'battery of a hidden area (#507)', run: checkHiddenAreaBattery },
   { name: 'user-given tile name (#564)', run: checkUserGivenTileName },

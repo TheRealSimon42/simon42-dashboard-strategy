@@ -57,6 +57,7 @@
     "covers_closed": "Все роллеты закрыты",
     "security_unsafe": "Не всё защищено",
     "security_safe": "Всё защищено",
+    "security_unverified": "Не удалось проверить безопасность",
     "batteries_critical_one": "Критический заряд батарейки",
     "batteries_critical_many": "Батарейки с критическим зарядом",
     "batteries_ok": "Все батарейки в норме",

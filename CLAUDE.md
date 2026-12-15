@@ -299,6 +299,17 @@ All custom cards (SummaryCard, LightsGroupCard, CoversGroupCard, ClimateGroupCar
 
 **Why:** The migration from innerHTML to LitElement + willUpdate was extensive, but without this pattern the dashboard is unusable on weak devices (tablets, wall panels). Do not revert!
 
+### Native rendering in HA Panel (#561)
+
+HA Panel renders these cards natively on Android. Its integration calls private methods on the installed strategy. When changing a signature, return shape or grouping rule, check the affected adapter and mention the change in the release notes so the HA Panel maintainers can follow it.
+
+- `SummaryCard` uses `_getRelevantEntities` and `_getDisplayConfig`.
+- `LightsGroupCard` uses `_getSourceLightEntities`. `CoversGroupCard` uses `_getFilteredCoverEntities`.
+- Both group cards expose `_buildHeadingConfig` and `_getOrCreateTileCard`.
+- Since #577 the climate view emits `custom:simon42-climate-group-card`. Its status grouping is defined in `src/utils/climate-state-utils.ts`.
+
+These methods remain internal. See [the adapter notes](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md) for the downstream implementation.
+
 ### Climate Summary Default: Off
 `show_climate_summary` defaults to `false` because not every user has thermostats. All other summaries (lights, covers, security, batteries) default to on.
 
