@@ -29,6 +29,7 @@ import { debugLog } from '../utils/debug';
 import { defineViewStrategy } from './view-strategy-base';
 import { densePlacement } from '../utils/view-builder';
 import { getEntityDisplayName, primeUserEntityNames } from '../utils/entity-names';
+import { deviceFieldText } from '../utils/device-utils';
 
 // -- Camera stream preference (Reolink) --------------------------------
 // Reolink exposes several camera entities per device (sub/main streams,
@@ -441,8 +442,8 @@ function buildSpotlightTile(spotlightId: string, hass: HomeAssistant): LovelaceC
 function isAqaraDevice(deviceId: string | null): boolean {
   if (!deviceId) return false;
   const device = Registry.getDevice(deviceId);
-  const manufacturer = (device?.manufacturer || '').toLowerCase();
-  const model = (device?.model || '').toLowerCase();
+  const manufacturer = deviceFieldText(device?.manufacturer);
+  const model = deviceFieldText(device?.model);
   return manufacturer.includes('aqara') || model.includes('aqara');
 }
 
