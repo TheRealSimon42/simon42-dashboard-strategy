@@ -5,6 +5,11 @@ interface UnavailableAlertBadgeConfig {
   label: string;
 }
 
+function navigateToMaintenance(): void {
+  window.history.pushState(null, '', 'maintenance');
+  window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+}
+
 class Simon42UnavailableAlertBadge extends LitElement {
   static properties = {
     _config: { state: true },
@@ -37,14 +42,9 @@ class Simon42UnavailableAlertBadge extends LitElement {
     this._config = config;
   }
 
-  private _navigate(this: void): void {
-    window.history.pushState(null, '', 'maintenance');
-    window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
-  }
-
   protected render() {
     return html`
-      <button type="button" aria-label=${`${this._config.label}: ${this._config.count}`} @click=${this._navigate}>
+      <button type="button" aria-label=${`${this._config.label}: ${this._config.count}`} @click=${navigateToMaintenance}>
         <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
         ${this._config.count}
       </button>

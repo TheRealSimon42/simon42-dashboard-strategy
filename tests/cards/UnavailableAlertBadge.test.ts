@@ -28,7 +28,7 @@ describe('compatible unavailable alert badge', () => {
     expect(template.values).toContain('Unavailable: 3');
     const click = template.values.find((value) => typeof value === 'function');
     if (typeof click !== 'function') throw new Error('Click handler missing');
-    click.call(badge);
+    click();
     expect(pushState).toHaveBeenCalledWith(null, '', 'maintenance');
     expect(dispatchEvent).toHaveBeenCalledOnce();
     expect(dispatchEvent.mock.calls[0][0]).toMatchObject({
