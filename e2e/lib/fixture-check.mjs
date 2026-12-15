@@ -59,6 +59,37 @@ async function withStrategyPatch(ws, settings, patch, check) {
 
 // -- Checks -------------------------------------------------------------------------------------------------------
 
+/** #593: isolate a locked door, a generic sensor, a missing contact and a known alarm from the demo entities. */
+async function checkSecurityStatus(session, settings, ws, problems) {
+  const registry = await ws.call('config/entity_registry/list');
+  const candidates = registry.map((item) => item.entity_id).filter((id) => /^(lock|cover|binary_sensor)\./.test(id));
+  const baseline = ['lock.e2e_front_door_lock', 'binary_sensor.e2e_generic'];
+  const contact = 'binary_sensor.e2e_offline_contact';
+  const alarm = 'binary_sensor.e2e_co_alert';
+  for (const id of [...baseline, contact, alarm]) {
+    if (!candidates.includes(id)) throw new Error(`Missing test fixture: ${id}`);
+  }
+  const scenarios = [
+    [[], 'All secure'],
+    [[contact], 'Cannot verify security'],
+    [[contact, alarm], '1 unsafe'],
+    [[alarm], '1 unsafe'],
+  ];
+  for (const [extra, expected] of scenarios) {
+    const hidden = candidates.filter((id) => !baseline.includes(id) && !extra.includes(id));
+    const patch = {
+      hide_unavailable_entities: true,
+      areas_options: { living_room: { groups_options: { binary_sensor: { hidden } } } },
+    };
+    await withStrategyPatch(ws, settings, patch, async () => {
+      await readyView(session, settings, 'home');
+      const labels = await session.page.locator('simon42-summary-card .name').allTextContents();
+      if (!labels.includes(expected))
+        problems.push(`with [${extra.join(', ')}] expected "${expected}", got [${labels.join(', ')}]`);
+    });
+  }
+}
+
 /** Radon (#464/#521): a badge for the airQ sensor without device_class (radon unit only) and for device_class radon. */
 async function checkRadon(session, settings, _ws, problems) {
   const bedroom = await badgeEntities(session, settings, 'bedroom');
@@ -163,6 +194,7 @@ const CHECKS = [
   { name: 'nested group scenes (#503)', run: checkNestedScenes },
   { name: 'radon badges (#464)', run: checkRadon },
   { name: 'light group members from group_entities (#547)', run: checkLightGroupMembers },
+  { name: 'security tile distinguishes missing contacts from alarms (#593)', run: checkSecurityStatus },
   { name: 'garage door badge with option (#506)', run: checkGarageDoorBadge },
   { name: 'battery of a hidden area (#507)', run: checkHiddenAreaBattery },
   { name: 'user-given tile name (#564)', run: checkUserGivenTileName },

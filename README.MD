@@ -583,7 +583,7 @@ Die Spalte **Seit** gibt an, ab welcher Version die Option verfügbar ist. „�
 | `show_covers_view` | boolean | `false` | v1.4.0 | Rollo-Unterseite (/covers) auch ohne Rollo-Zusammenfassung bereitstellen |
 | `show_partially_open_covers` | boolean | `false` | — | Teiloffene Rollos separat anzeigen |
 | `covers_closed_position` | number | — | v1.6.0 | Rollos gelten schon ab dieser Position als geschlossen (HA-Position: 0 = ganz zu, 100 = ganz offen). Beispiel `12`: ein Rollo, das zu 88 % heruntergefahren ist, zählt in Rollo-Zusammenfassung und Rollo-Ansicht als geschlossen. Ohne Wert (oder `0`) entscheidet wie bisher der HA-Zustand. Markisen und Fenster sind ausgenommen |
-| `show_security_summary` | boolean | `true` | — | Sicherheits-Zusammenfassung |
+| `show_security_summary` | boolean | `true` | — | Sicherheits-Zusammenfassung. Ab v1.6.0 zeigt die Kachel „Sicherheitsstatus nicht überprüfbar“, wenn Zustände fehlen, unklar sind oder keine überwachten Entitäten vorhanden sind. Bekannte offene Kontakte und aktive Meldungen haben Vorrang. Auch CO-, Sicherheits-, Manipulations- und Schloss-Sensoren zählen mit. |
 | `show_security_view` | boolean | `false` | v1.4.0 | Sicherheits-Unterseite (/security) auch ohne Sicherheits-Zusammenfassung bereitstellen |
 | `show_cameras_in_security` | boolean | `false` | v1.4.0 | Kameras als kompakte Karten in der Sicherheits-Ansicht (Überschrift verlinkt zur Kamera-Ansicht, falls aktiviert) |
 | `group_security_by_areas` | boolean | `false` | v1.4.0 | HA-Style-Layout: alle Bereiche untereinander (nach Etagen), Aktivität als Seitenleiste |
