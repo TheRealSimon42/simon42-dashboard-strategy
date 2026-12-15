@@ -16,6 +16,9 @@ export const AREAS = [
     entities: [
       'light.living_room_rgbww_lights',
       'light.e2e_living_room_group',
+      'light.e2e_parent',
+      'scene.e2e_reading',
+      'scene.e2e_together',
       'cover.living_room_window',
       'climate.hvac',
       'camera.e2e_camera',

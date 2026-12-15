@@ -24,6 +24,10 @@ type SummaryType = 'lights' | 'covers' | 'security' | 'batteries' | 'climate' | 
 // not "unavailable" (chiefly "unknown") is indeterminate and shown as open.
 const KNOWN_COVER_STATES = new Set(['open', 'opening', 'closing', 'closed']);
 
+function securityEntityState(hass: HomeAssistant, id: string): HassEntity | undefined {
+  return Reflect.get(hass.states, id) as HassEntity | undefined;
+}
+
 function isIndeterminateCoverState(state: string | undefined): boolean {
   return state !== undefined && state !== 'unavailable' && !KNOWN_COVER_STATES.has(state);
 }
@@ -71,7 +75,11 @@ const SECURITY_BINARY_SENSOR_CLASSES = new Set([
   'smoke',
   'gas',
   'heat',
+  'carbon_monoxide',
   'moisture',
+  'safety',
+  'tamper',
+  'lock',
 ]);
 
 const COLOR_MAP: Record<string, string> = {
@@ -90,6 +98,10 @@ class Simon42SummaryCard extends LitElement {
 
   public hass?: HomeAssistant;
   private _count = 0;
+  private _securityConfirmed = false;
+  // HA supplies device_class on the state, not the display registry entry.
+  // Recheck unclassified contacts/covers when their state arrives.
+  private _unclassifiedSecurityIds = new Set<string>();
   private _config!: SummaryCardConfig;
   private _relevantEntityIds: Set<string> | null = null;
   // maintenance type only: cached id structure (updates, per-device groups,
@@ -214,36 +226,35 @@ class Simon42SummaryCard extends LitElement {
         break;
 
       case 'security': {
-        const lockIds = Registry.getVisibleEntityIdsForDomain('lock').filter(notExcludedFromSecurity);
-        const coverIds = Registry.getVisibleEntityIdsForDomain('cover').filter(notExcludedFromSecurity);
-        const binarySensorIds = Registry.getVisibleEntityIdsForDomain('binary_sensor').filter(notExcludedFromSecurity);
-
+        this._unclassifiedSecurityIds.clear();
         result = [];
-        for (const id of lockIds) {
-          if (hass.states[id] && this._isEntityRelevant(id, hass.states[id])) {
+        // Unlike the visible-by-domain index, the display registry also lets
+        // us track an entity whose state is missing when the card starts.
+        for (const entry of Object.values(hass.entities)) {
+          const id = entry.entity_id;
+          const isLock = id.startsWith('lock.');
+          const isCover = id.startsWith('cover.');
+          if (!isLock && !isCover && !id.startsWith('binary_sensor.')) continue;
+          if (('disabled_by' in entry && entry.disabled_by) || ('hidden_by' in entry && entry.hidden_by)) continue;
+          if (Registry.isEntityExcludedWithStateCategory(id) || !notExcludedFromSecurity(id)) continue;
+          if (isLock) {
+            result.push(id);
+            continue;
+          }
+          if (!isCover && entry.platform && SECURITY_EXCLUDED_PLATFORMS.has(entry.platform)) continue;
+          const state = securityEntityState(hass, id);
+          const deviceClass = state?.attributes.device_class;
+          if (!deviceClass) {
+            this._unclassifiedSecurityIds.add(id);
+            continue;
+          }
+          if (
+            isCover
+              ? SECURITY_COVER_CLASSES.has(deviceClass)
+              : SECURITY_BINARY_SENSOR_CLASSES.has(deviceClass) && !isRelayOpeningSensor(deviceClass, entry.device_id)
+          ) {
             result.push(id);
           }
-        }
-        for (const id of coverIds) {
-          const state = hass.states[id];
-          if (!state || !this._isEntityRelevant(id, state)) continue;
-          const deviceClass = state.attributes?.device_class;
-          if (deviceClass !== undefined && SECURITY_COVER_CLASSES.has(deviceClass)) {
-            result.push(id);
-          }
-        }
-        for (const id of binarySensorIds) {
-          const state = hass.states[id];
-          if (!state || !this._isEntityRelevant(id, state)) continue;
-          const entry = Registry.getEntity(id);
-          if (entry?.platform && SECURITY_EXCLUDED_PLATFORMS.has(entry.platform)) continue;
-          const deviceClass = state.attributes?.device_class;
-          if (deviceClass === undefined || !SECURITY_BINARY_SENSOR_CLASSES.has(deviceClass)) continue;
-          // Relay-style devices (switch sibling) expose an `opening` sensor
-          // that mirrors the relay, not a contact — shared heuristic with
-          // the security view and the room badges.
-          if (isRelayOpeningSensor(deviceClass, entry?.device_id)) continue;
-          result.push(id);
         }
         break;
       }
@@ -286,6 +297,18 @@ class Simon42SummaryCard extends LitElement {
     if (!this.hass) return 0;
 
     this._getRelevantEntities();
+    if (this._config.summary_type === 'security') {
+      this._securityConfirmed = false;
+      // A generic binary sensor or cover with a normal state is not a
+      // contact. HA can supply its class later without a registry change.
+      for (const id of this._unclassifiedSecurityIds) {
+        if (securityEntityState(this.hass, id)?.attributes.device_class) {
+          this._relevantEntityIds = null;
+          this._getRelevantEntities();
+          break;
+        }
+      }
+    }
 
     // Maintenance counts device availability too, so it must not bail out
     // on an empty entity set like the other types do.
@@ -328,13 +351,20 @@ class Simon42SummaryCard extends LitElement {
         return count;
 
       case 'security':
+        this._securityConfirmed = true;
+        for (const id of this._unclassifiedSecurityIds) {
+          const value = securityEntityState(hass, id)?.state;
+          if (!value || value === 'unknown' || value === 'unavailable') {
+            this._securityConfirmed = false;
+            break;
+          }
+        }
         for (const id of this._relevantEntityIds) {
-          if (!isEntityCurrentlyAvailable(hass, id, this._config)) continue;
-          const state = hass.states[id];
-          if (!state) continue;
-          if (id.startsWith('lock.') && state.state === 'unlocked') count++;
-          else if (id.startsWith('cover.') && state.state === 'open') count++;
-          else if (id.startsWith('binary_sensor.') && state.state === 'on') count++;
+          const value = securityEntityState(hass, id)?.state;
+          const lock = id.startsWith('lock.');
+          const cover = id.startsWith('cover.');
+          if (value === (lock ? 'unlocked' : cover ? 'open' : 'on')) count++;
+          else if (value !== (lock ? 'locked' : cover ? 'closed' : 'off')) this._securityConfirmed = false;
         }
         return count;
 
@@ -394,7 +424,9 @@ class Simon42SummaryCard extends LitElement {
       },
       security: {
         icon: 'mdi:security',
-        name: hasItems ? `${count} ${localize('summary.security_unsafe')}` : localize('summary.security_safe'),
+        name: hasItems
+          ? `${count} ${localize('summary.security_unsafe')}`
+          : localize(this._securityConfirmed ? 'summary.security_safe' : 'summary.security_unverified'),
         color: hasItems ? 'yellow' : 'grey',
         path: 'security',
       },
