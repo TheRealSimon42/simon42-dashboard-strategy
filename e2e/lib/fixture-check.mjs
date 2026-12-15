@@ -189,7 +189,28 @@ async function checkNestedWidth(session, settings, ws, problems) {
   });
 }
 
+/** #530: the alert has no sensor of its own. Its actual click opens maintenance without a summary tile. */
+async function checkUnavailableBadge(session, settings, ws, problems) {
+  const patch = { show_unavailable_alert_badge: true, show_maintenance_summary: false };
+  await withStrategyPatch(ws, settings, patch, async () => {
+    await readyView(session, settings, 'home');
+    const badges = await session.page.evaluate(collectBadgeConfigs);
+    const alert = badges.find((badge) => badge.icon === 'mdi:alert-circle-outline');
+    if (!alert || alert.type !== 'shortcut' || alert.entity || !(Number(alert.text) > 0)) {
+      problems.push(`unexpected unavailable alert: ${JSON.stringify(alert)}`);
+      return;
+    }
+    await session.page.locator('hui-shortcut-badge').click({ timeout: 5000 });
+    await session.page.waitForURL(`${settings.origin}/${settings.dashboardPath}/maintenance`, { timeout: 5000 });
+    await waitFor('offline sensor on maintenance page', async () => {
+      const cards = await session.page.evaluate(collectCardConfigs);
+      return cards.some((card) => mentionsEntity(card, 'sensor.e2e_offline'));
+    }, { timeoutMs: 10000, intervalMs: 250 });
+  });
+}
+
 const CHECKS = [
+  { name: 'unavailable badge opens maintenance (#530)', run: checkUnavailableBadge },
   { name: 'nested light group width', run: checkNestedWidth },
   { name: 'nested group scenes (#503)', run: checkNestedScenes },
   { name: 'radon badges (#464)', run: checkRadon },

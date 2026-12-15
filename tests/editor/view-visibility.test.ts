@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Simon42StrategyConfig } from '../../src/types/strategy';
 import type { StrategyEditorHost } from '../../src/editor/editor-host';
-import { viewUserChanged, ruleUserChanged } from '../../src/editor/panels/ViewVisibilityPanel';
+import { getViewOptions, viewUserChanged, ruleUserChanged } from '../../src/editor/panels/ViewVisibilityPanel';
+import { makeHass } from '../fixtures/hass';
 import {
   removeCustomView,
   updateCustomViewField,
@@ -22,6 +23,12 @@ function emittedConfig(host: StrategyEditorHost): Simon42StrategyConfig {
 }
 
 describe('view visibility editor updates', () => {
+  it('offers maintenance visibility when the alert badge enables the view', () => {
+    const host = makeHost({ show_unavailable_alert_badge: true });
+    host._hass = makeHass();
+    expect(getViewOptions(host).map((view) => view.key)).toContain('maintenance');
+  });
+
   it('stores an explicit empty list when the final user is unchecked', () => {
     const host = makeHost({});
     viewUserChanged(host, 'home', 'user-a', ['user-a'], false);

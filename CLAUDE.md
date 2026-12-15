@@ -20,7 +20,7 @@ src/
 │   ├── strategy.ts                  #   Simon42 config types
 │   └── lovelace.ts                  #   Lovelace card/view/section/badge types
 ├── utils/
-│   ├── entity-filter.ts             #   Entity collection (collectPersons, findWeatherEntity, findDummySensor)
+│   ├── entity-filter.ts             #   Entity collection (collectPersons, findWeatherEntity, getBatteryEntities)
 │   ├── name-utils.ts                #   Name/entity helpers (stripAreaName, getVisibleAreas, sortByLastChanged)
 │   ├── badge-builder.ts             #   Person badge creation
 │   └── view-builder.ts              #   View generation (overview, utility, area views)

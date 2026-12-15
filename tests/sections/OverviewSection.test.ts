@@ -75,7 +75,6 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: {},
       hass,
@@ -90,7 +89,6 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: {},
       hass,
@@ -102,7 +100,6 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: { show_clock_card: false },
       hass,
@@ -114,7 +111,6 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: { hide_unavailable_entities: true },
       hass,
@@ -138,7 +134,7 @@ describe('createOverviewSection', () => {
       favorites_hide_last_changed: true,
     };
     Registry.initialize(hass, config);
-    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
     const sceneTile = section?.cards?.find((card) => card.entity === 'scene.goodnight');
 
     expect(sceneTile).toMatchObject({ type: 'tile', hide_state: true });
@@ -153,7 +149,7 @@ describe('createOverviewSection', () => {
       favorites_hide_last_changed: true,
     };
     Registry.initialize(hass, config);
-    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
     const lightTile = section?.cards?.find((card) => card.entity === 'light.kitchen');
 
     expect(lightTile).toMatchObject({ type: 'tile', hide_state: true });
@@ -173,7 +169,7 @@ describe('createOverviewSection', () => {
         favorites_hide_last_changed: false,
       };
       Registry.initialize(hass, config);
-      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+      const section = createOverviewSection({ showSearchCard: false, config, hass });
 
       expect(section?.cards?.find((card) => card.entity === 'scene.goodnight')).toMatchObject({
         type: 'tile',
@@ -190,7 +186,7 @@ describe('createOverviewSection', () => {
       favorites_hide_last_changed: true,
     };
     Registry.initialize(hass, config);
-    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
 
     expect(section?.cards?.find((card) => card.entity === 'scene.goodnight')).toMatchObject({
       type: 'tile',
@@ -202,7 +198,7 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     function coversTile(config: Record<string, unknown>): Record<string, unknown> | undefined {
-      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+      const section = createOverviewSection({ showSearchCard: false, config, hass });
       return (section?.cards ?? [])
         .filter((c) => c.type === 'horizontal-stack')
         .flatMap((s) => (s.cards ?? []) as Record<string, unknown>[])
@@ -216,7 +212,7 @@ describe('createOverviewSection', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     function tilesFor(config: Record<string, unknown>): Map<unknown, Record<string, unknown>> {
-      const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+      const section = createOverviewSection({ showSearchCard: false, config, hass });
       const tiles = (section?.cards ?? [])
         .filter((c) => c.type === 'horizontal-stack')
         .flatMap((s) => (s.cards ?? []) as Record<string, unknown>[]);
@@ -268,7 +264,6 @@ describe('createHouseModeCards (#414)', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: { house_mode_entity: 'input_select.hausmodus', alarm_entity: 'alarm_control_panel.home' },
       hass,
@@ -286,7 +281,6 @@ describe('createHouseModeCards (#414)', () => {
     const hass = makeHass({});
     Registry.initialize(hass, {});
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config: { house_mode_entity: 'input_select.hausmodus', show_clock_card: false },
       hass,
@@ -308,7 +302,6 @@ describe('summary tile user visibility (view_visible_users entry points)', () =>
     const hass = makeHass({ entities: [{ entity_id: 'sensor.dummy', state: '1' }] });
     Registry.initialize(hass, config);
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config,
       hass,
@@ -365,7 +358,6 @@ describe('maintenance tile hide-when-ok (#426, opt-in)', () => {
     const hass = makeHass({ entities: [{ entity_id: 'sensor.dummy', state: '1' }] });
     Registry.initialize(hass, config);
     const section = createOverviewSection({
-      someSensorId: 'sensor.dummy',
       showSearchCard: false,
       config,
       hass,
@@ -477,7 +469,7 @@ describe('createOverviewSection clock_size (#520)', () => {
   function clockCard(config: Record<string, unknown>): Record<string, unknown> | undefined {
     const hass = makeHass({});
     Registry.initialize(hass, config);
-    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
     return section?.cards?.find((card) => card.type === 'clock') as Record<string, unknown> | undefined;
   }
 
@@ -515,7 +507,7 @@ describe('createOverviewSection control_entities (#441)', () => {
   function overviewCards(config: Record<string, unknown>) {
     const hass = makeHass({ entities: CONTROL_HASS_ENTITIES });
     Registry.initialize(hass, config);
-    const section = createOverviewSection({ someSensorId: 'sensor.dummy', showSearchCard: false, config, hass });
+    const section = createOverviewSection({ showSearchCard: false, config, hass });
     return section?.cards ?? [];
   }
 

@@ -56,6 +56,10 @@ template:
           - action: logbook.log
             data: { name: e2e, message: unlock }
   - sensor:
+      - name: E2E Offline
+        unique_id: e2e_offline
+        availability: "{{ false }}"
+        state: '1'
       - name: E2E Battery Low
         unique_id: e2e_battery_low
         device_class: battery
