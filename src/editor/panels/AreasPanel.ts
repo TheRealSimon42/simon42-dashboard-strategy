@@ -71,6 +71,7 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
   const showSwitchesSectionInRooms = host._config.show_switches_section_in_rooms === true;
   const switchesReadOnlyInRooms = host._config.switches_read_only_in_rooms === true;
   const showButtonsInRooms = host._config.show_buttons_in_rooms === true;
+  const showMediaVolumeInRooms = host._config.show_media_volume_in_rooms === true;
   const showAutomationsInRooms = host._config.show_automations_in_rooms === true;
   const showScriptsInRooms = host._config.show_scripts_in_rooms === true;
   const showUpsInRooms = host._config.show_ups_in_rooms === true;
@@ -197,6 +198,14 @@ export function renderAreasSection(host: StrategyEditorHost): TemplateResult {
         (checked) => host._toggleChanged('show_buttons_in_rooms', checked, false)
       )}
       <div class="description">${localize('editor.show_buttons_in_rooms_desc')}</div>
+
+      ${host._renderCheckbox(
+        'show-media-volume-in-rooms',
+        localize('editor.show_media_volume_in_rooms'),
+        showMediaVolumeInRooms,
+        (checked) => host._toggleChanged('show_media_volume_in_rooms', checked, false)
+      )}
+      <div class="description">${localize('editor.show_media_volume_in_rooms_desc')}</div>
 
       ${host._renderCheckbox(
         'show-automations-in-rooms',

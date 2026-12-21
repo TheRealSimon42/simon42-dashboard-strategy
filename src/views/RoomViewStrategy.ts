@@ -48,6 +48,7 @@ const FAN_SET_SPEED = 1;
 const MEDIA_PAUSE = 1;
 const MEDIA_PLAY = 16384;
 const MEDIA_STOP = 4096;
+const MEDIA_VOLUME_SET = 4;
 // UPS detection is deliberately conservative (categorization-cluster lesson,
 // see #183/#223/#289): dedicated UPS platforms, or an explicit UPS/USV device
 // name. No entity-id regex heuristics — a vacuum with battery% + status
@@ -64,6 +65,12 @@ function fanSupportsSpeed(state: HassEntity): boolean {
 function mediaPlayerSupportsPlayback(state: HassEntity): boolean {
   const f = (state.attributes?.supported_features as number) || 0;
   return (f & (MEDIA_PAUSE | MEDIA_PLAY | MEDIA_STOP)) !== 0;
+}
+
+/** Check if a media player can set its volume (HA's volume slider tile feature needs VOLUME_SET) */
+function mediaPlayerSupportsVolumeSet(state: HassEntity): boolean {
+  const f = (state.attributes?.supported_features as number) || 0;
+  return (f & MEDIA_VOLUME_SET) !== 0;
 }
 
 interface UpsEntityGroup {
@@ -952,15 +959,23 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       coverTileConfig
     );
 
+    // Volume slider (#605): opt-in, only for players that support volume_set.
+    // An inline tile shows just its first feature, so playback + volume move
+    // below the tile; a single feature stays inline as before.
+    const showMediaVolume = dashboardConfig.show_media_volume_in_rooms === true;
     domainSection('media', roomEntities.media_player, localize('room.media'), 'mdi:speaker', (e) => {
       const state = hass.states[e];
-      const hasPlayback = state && mediaPlayerSupportsPlayback(state);
+      const features: { type: string }[] = [];
+      if (state && mediaPlayerSupportsPlayback(state)) features.push({ type: 'media-player-playback' });
+      if (showMediaVolume && state && mediaPlayerSupportsVolumeSet(state)) {
+        features.push({ type: 'media-player-volume-slider' });
+      }
       return {
         type: 'tile',
         entity: e,
         name: stripAreaName(e, area, hass),
         vertical: false,
-        ...(hasPlayback ? { features: [{ type: 'media-player-playback' }], features_position: 'inline' } : {}),
+        ...(features.length > 0 ? { features, features_position: features.length > 1 ? 'bottom' : 'inline' } : {}),
         state_content: ['media_title', 'media_artist'],
       };
     });

@@ -341,3 +341,81 @@ describe('room scenes — chips on the light group (#503)', () => {
     expect(lightsCard(cards)?.scene_chips).toBe(true);
   });
 });
+
+// show_media_volume_in_rooms (#605): opt-in volume slider tile feature on
+// media players in room views — only for players that support volume_set
+// (supported_features bit 4). The inline tile only renders its first feature,
+// so playback + volume move to the bottom; a single feature stays inline.
+describe('media volume slider in rooms (#605)', () => {
+  // HA MediaPlayerEntityFeature: PAUSE 1, VOLUME_SET 4, PLAY 16384
+  const PLAYBACK_AND_VOLUME = 1 | 4 | 16384;
+  const PLAYBACK_ONLY = 1 | 16384;
+  const VOLUME_ONLY = 4;
+
+  function mediaSpec(): HassFixtureSpec {
+    return {
+      areas: [AREA],
+      entities: [
+        {
+          entity_id: 'media_player.echo',
+          area_id: 'wohnzimmer',
+          state: 'playing',
+          attributes: { friendly_name: 'Echo', supported_features: PLAYBACK_AND_VOLUME },
+        },
+        {
+          entity_id: 'media_player.radio',
+          area_id: 'wohnzimmer',
+          state: 'idle',
+          attributes: { friendly_name: 'Radio', supported_features: PLAYBACK_ONLY },
+        },
+        {
+          entity_id: 'media_player.box',
+          area_id: 'wohnzimmer',
+          state: 'on',
+          attributes: { friendly_name: 'Box', supported_features: VOLUME_ONLY },
+        },
+      ],
+    };
+  }
+
+  async function mediaTiles(extraConfig: Record<string, unknown>): Promise<Map<string, LovelaceCardConfig>> {
+    const spec = mediaSpec();
+    const hass = makeHass({ ...spec, callWS: registryCallWS(spec) });
+    Registry.initialize(hass, extraConfig);
+    const view = await RoomStrategy.generate({ area: AREA, dashboardConfig: extraConfig }, hass);
+    const tiles = new Map<string, LovelaceCardConfig>();
+    const walk = (cards: LovelaceCardConfig[] | undefined): void => {
+      for (const c of cards ?? []) {
+        if (c.type === 'tile' && typeof c.entity === 'string' && c.entity.startsWith('media_player.')) {
+          tiles.set(c.entity, c);
+        }
+        walk(c.cards as LovelaceCardConfig[] | undefined);
+      }
+    };
+    for (const s of view.sections ?? []) walk(s.cards);
+    return tiles;
+  }
+
+  it('off (default) → media tiles unchanged: playback inline, no volume slider', async () => {
+    const tiles = await mediaTiles({});
+    expect(tiles.get('media_player.echo')?.features).toEqual([{ type: 'media-player-playback' }]);
+    expect(tiles.get('media_player.echo')?.features_position).toBe('inline');
+    expect(tiles.get('media_player.radio')?.features).toEqual([{ type: 'media-player-playback' }]);
+    expect(tiles.get('media_player.box')?.features).toBeUndefined();
+  });
+
+  it('on → volume slider only where volume_set is supported, two features go to the bottom', async () => {
+    const tiles = await mediaTiles({ show_media_volume_in_rooms: true });
+    expect(tiles.get('media_player.echo')?.features).toEqual([
+      { type: 'media-player-playback' },
+      { type: 'media-player-volume-slider' },
+    ]);
+    expect(tiles.get('media_player.echo')?.features_position).toBe('bottom');
+    // no volume_set → unchanged
+    expect(tiles.get('media_player.radio')?.features).toEqual([{ type: 'media-player-playback' }]);
+    expect(tiles.get('media_player.radio')?.features_position).toBe('inline');
+    // volume only → single feature stays inline
+    expect(tiles.get('media_player.box')?.features).toEqual([{ type: 'media-player-volume-slider' }]);
+    expect(tiles.get('media_player.box')?.features_position).toBe('inline');
+  });
+});
