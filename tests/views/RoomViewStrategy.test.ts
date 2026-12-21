@@ -393,14 +393,14 @@ describe('media volume slider in rooms (#605)', () => {
     Registry.initialize(hass, extraConfig);
     const view = await RoomStrategy.generate({ area: AREA, dashboardConfig: extraConfig }, hass);
     const tiles = new Map<string, LovelaceCardConfig>();
-    const walk = (cards: LovelaceCardConfig[] | undefined): void => {
+    function walk(cards: LovelaceCardConfig[] | undefined): void {
       for (const c of cards ?? []) {
         if (c.type === 'tile' && typeof c.entity === 'string' && c.entity.startsWith('media_player.')) {
           tiles.set(c.entity, c);
         }
         walk(c.cards as LovelaceCardConfig[] | undefined);
       }
-    };
+    }
     for (const s of view.sections ?? []) walk(s.cards);
     return tiles;
   }
