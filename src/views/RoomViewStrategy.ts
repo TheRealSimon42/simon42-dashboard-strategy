@@ -48,6 +48,7 @@ const FAN_SET_SPEED = 1;
 const MEDIA_PAUSE = 1;
 const MEDIA_PLAY = 16384;
 const MEDIA_STOP = 4096;
+const MEDIA_VOLUME_SET = 4;
 // UPS detection is deliberately conservative (categorization-cluster lesson,
 // see #183/#223/#289): dedicated UPS platforms, or an explicit UPS/USV device
 // name. No entity-id regex heuristics — a vacuum with battery% + status
@@ -64,6 +65,17 @@ function fanSupportsSpeed(state: HassEntity): boolean {
 function mediaPlayerSupportsPlayback(state: HassEntity): boolean {
   const f = (state.attributes?.supported_features as number) || 0;
   return (f & (MEDIA_PAUSE | MEDIA_PLAY | MEDIA_STOP)) !== 0;
+}
+
+/**
+ * Volume slider only makes sense when the player can set its volume
+ * (VOLUME_SET, required by HA's volume slider tile feature) AND reports a
+ * current level. Players that pass volume through (e.g. an Apple TV on HDMI)
+ * advertise VOLUME_SET without volume_level and would get an empty bar.
+ */
+function mediaPlayerHasUsableVolume(state: HassEntity): boolean {
+  const f = (state.attributes?.supported_features as number) || 0;
+  return (f & MEDIA_VOLUME_SET) !== 0 && typeof state.attributes?.volume_level === 'number';
 }
 
 interface UpsEntityGroup {
@@ -952,15 +964,27 @@ class Simon42ViewRoomStrategy extends HTMLElement {
       coverTileConfig
     );
 
+    // Volume slider (#605): opt-in, only for players with a usable volume.
+    // An inline tile shows just its first feature, so playback + volume move
+    // below the tile, and that tile spans the full width of the block (a tall
+    // half-width tile next to flat ones breaks the grid). A single feature
+    // stays inline as before.
+    const showMediaVolume = dashboardConfig.show_media_volume_in_rooms === true;
     domainSection('media', roomEntities.media_player, localize('room.media'), 'mdi:speaker', (e) => {
       const state = hass.states[e];
-      const hasPlayback = state && mediaPlayerSupportsPlayback(state);
+      const features: { type: string }[] = [];
+      if (state && mediaPlayerSupportsPlayback(state)) features.push({ type: 'media-player-playback' });
+      if (showMediaVolume && state && mediaPlayerHasUsableVolume(state)) {
+        features.push({ type: 'media-player-volume-slider' });
+      }
+      const stacked = features.length > 1;
       return {
         type: 'tile',
         entity: e,
         name: stripAreaName(e, area, hass),
         vertical: false,
-        ...(hasPlayback ? { features: [{ type: 'media-player-playback' }], features_position: 'inline' } : {}),
+        ...(features.length > 0 ? { features, features_position: stacked ? 'bottom' : 'inline' } : {}),
+        ...(stacked ? { grid_options: { columns: 'full' } } : {}),
         state_content: ['media_title', 'media_artist'],
       };
     });

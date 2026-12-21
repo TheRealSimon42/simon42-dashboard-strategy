@@ -430,6 +430,8 @@
     "switches_read_only_in_rooms_desc": "Room views only: the state (on/off) stays visible, but tapping – also on the icon – and holding no longer switch anything and open no details dialog either. Prevents switching things off by accident on a wall tablet. Display only, not access control: the device can still be switched via search, other views or the settings.",
     "show_buttons_in_rooms": "Show buttons in room views",
     "show_buttons_in_rooms_desc": "Shows an area’s button entities (e.g. the keys of an infrared remote or input button helpers) as their own block in the room view. Tapping the tile presses the button, holding opens the details dialog. Configuration and diagnostic buttons such as “Restart” stay hidden.",
+    "show_media_volume_in_rooms": "Show volume slider on media players in room views",
+    "show_media_volume_in_rooms_desc": "Adds a volume slider to media player tiles in the room view (e.g. smart speakers). Only players that can set their volume and report it get the slider. Together with the playback controls, both are shown below a full-width tile.",
     "show_automations_in_rooms": "Show automations in room views",
     "show_automations_in_rooms_desc": "Shows automations assigned to the area in the respective room views.",
     "show_scripts_in_rooms": "Show scripts in room views",
