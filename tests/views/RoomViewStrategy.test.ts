@@ -344,8 +344,10 @@ describe('room scenes — chips on the light group (#503)', () => {
 
 // show_media_volume_in_rooms (#605): opt-in volume slider tile feature on
 // media players in room views — only for players that support volume_set
-// (supported_features bit 4). The inline tile only renders its first feature,
-// so playback + volume move to the bottom; a single feature stays inline.
+// (supported_features bit 4) AND report a volume_level (an Apple TV on HDMI
+// advertises volume_set without a level → empty slider). The inline tile only
+// renders its first feature, so playback + volume move to the bottom and that
+// tile goes full width; a single feature stays inline.
 describe('media volume slider in rooms (#605)', () => {
   // HA MediaPlayerEntityFeature: PAUSE 1, VOLUME_SET 4, PLAY 16384
   const PLAYBACK_AND_VOLUME = 1 | 4 | 16384;
@@ -360,7 +362,14 @@ describe('media volume slider in rooms (#605)', () => {
           entity_id: 'media_player.echo',
           area_id: 'wohnzimmer',
           state: 'playing',
-          attributes: { friendly_name: 'Echo', supported_features: PLAYBACK_AND_VOLUME },
+          attributes: { friendly_name: 'Echo', supported_features: PLAYBACK_AND_VOLUME, volume_level: 0.4 },
+        },
+        {
+          entity_id: 'media_player.apple_tv',
+          area_id: 'wohnzimmer',
+          state: 'playing',
+          // volume_set advertised, but no volume_level (volume passed through via HDMI)
+          attributes: { friendly_name: 'Apple TV', supported_features: PLAYBACK_AND_VOLUME },
         },
         {
           entity_id: 'media_player.radio',
@@ -372,7 +381,7 @@ describe('media volume slider in rooms (#605)', () => {
           entity_id: 'media_player.box',
           area_id: 'wohnzimmer',
           state: 'on',
-          attributes: { friendly_name: 'Box', supported_features: VOLUME_ONLY },
+          attributes: { friendly_name: 'Box', supported_features: VOLUME_ONLY, volume_level: 0 },
         },
       ],
     };
@@ -402,20 +411,27 @@ describe('media volume slider in rooms (#605)', () => {
     expect(tiles.get('media_player.echo')?.features_position).toBe('inline');
     expect(tiles.get('media_player.radio')?.features).toEqual([{ type: 'media-player-playback' }]);
     expect(tiles.get('media_player.box')?.features).toBeUndefined();
+    expect(tiles.get('media_player.echo')?.grid_options).toBeUndefined();
   });
 
-  it('on → volume slider only where volume_set is supported, two features go to the bottom', async () => {
+  it('on → slider only with volume_set + reported level, two features go to the bottom at full width', async () => {
     const tiles = await mediaTiles({ show_media_volume_in_rooms: true });
     expect(tiles.get('media_player.echo')?.features).toEqual([
       { type: 'media-player-playback' },
       { type: 'media-player-volume-slider' },
     ]);
     expect(tiles.get('media_player.echo')?.features_position).toBe('bottom');
+    expect(tiles.get('media_player.echo')?.grid_options).toEqual({ columns: 'full' });
+    // volume_set without volume_level (Apple TV on HDMI) → no empty slider, unchanged
+    expect(tiles.get('media_player.apple_tv')?.features).toEqual([{ type: 'media-player-playback' }]);
+    expect(tiles.get('media_player.apple_tv')?.features_position).toBe('inline');
+    expect(tiles.get('media_player.apple_tv')?.grid_options).toBeUndefined();
     // no volume_set → unchanged
     expect(tiles.get('media_player.radio')?.features).toEqual([{ type: 'media-player-playback' }]);
     expect(tiles.get('media_player.radio')?.features_position).toBe('inline');
     // volume only → single feature stays inline
     expect(tiles.get('media_player.box')?.features).toEqual([{ type: 'media-player-volume-slider' }]);
     expect(tiles.get('media_player.box')?.features_position).toBe('inline');
+    expect(tiles.get('media_player.box')?.grid_options).toBeUndefined();
   });
 });

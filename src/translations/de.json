@@ -431,7 +431,7 @@
     "show_buttons_in_rooms": "Tasten in Raum-Ansichten anzeigen",
     "show_buttons_in_rooms_desc": "Zeigt Tasten-Entitäten eines Bereichs (z. B. die Tasten einer Infrarot-Fernbedienung oder Eingabe-Tasten-Helfer) als eigenen Block in der Raum-Ansicht. Tippen auf die Kachel drückt die Taste, Halten öffnet den Detail-Dialog. Konfigurations- und Diagnose-Tasten wie „Neustart“ bleiben ausgeblendet.",
     "show_media_volume_in_rooms": "Lautstärkeregler bei Media-Playern in Raum-Ansichten",
-    "show_media_volume_in_rooms_desc": "Ergänzt die Media-Player-Kacheln der Raum-Ansicht um einen Lautstärkeregler (z. B. für smarte Lautsprecher). Nur Player, die das Setzen der Lautstärke unterstützen, bekommen ihn. Zusammen mit den Wiedergabetasten stehen beide unter der Kachel.",
+    "show_media_volume_in_rooms_desc": "Ergänzt die Media-Player-Kacheln der Raum-Ansicht um einen Lautstärkeregler (z. B. für smarte Lautsprecher). Nur Player, die ihre Lautstärke setzen können und sie auch melden, bekommen ihn. Zusammen mit den Wiedergabetasten stehen beide unter der Kachel, die dann die volle Breite einnimmt.",
     "show_automations_in_rooms": "Automationen in Raum-Ansichten anzeigen",
     "show_automations_in_rooms_desc": "Zeigt dem Bereich zugeordnete Automationen in den jeweiligen Raum-Ansichten an.",
     "show_scripts_in_rooms": "Skripte in Raum-Ansichten anzeigen",
